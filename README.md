@@ -6,6 +6,8 @@ A daily Bible reading app that delivers one chapter per day from the New Testame
 
 **Version 1.2.0**
 
+<img src="docs/screenshot.jpg" alt="Today's chapter on chapteraday.io" width="560">
+
 ## Features
 
 - **Daily Chapter Delivery**: Automatically delivers the next chapter each day
