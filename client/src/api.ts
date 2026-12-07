@@ -13,7 +13,7 @@ const getApiBase = (): string => {
 };
 
 const handleResponse = async <T>(response: Response): Promise<T> => {
-  let data: any = {};
+  let data: unknown = {};
   try {
     const text = await response.text();
     if (text) {
@@ -24,9 +24,10 @@ const handleResponse = async <T>(response: Response): Promise<T> => {
   }
   
   if (!response.ok) {
+    const error = (data as { error?: unknown } | null)?.error;
     const message =
-      typeof data?.error === "string" 
-        ? data.error 
+      typeof error === "string"
+        ? error
         : response.status === 0 
           ? "Unable to connect to server. Please check if the server is running."
           : `Request failed (${response.status})`;

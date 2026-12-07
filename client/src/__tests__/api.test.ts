@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Mock } from 'vitest';
 import { createComment, fetchComments, deleteComment } from '../api';
 
 // Mock fetch globally
@@ -28,7 +29,7 @@ describe('Comment API Functions', () => {
         replies: []
       };
 
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify(mockComment)
       });
@@ -64,7 +65,7 @@ describe('Comment API Functions', () => {
         replies: []
       };
 
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify(mockReply)
       });
@@ -87,7 +88,7 @@ describe('Comment API Functions', () => {
     });
 
     it('should throw error on failed request', async () => {
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
         status: 400,
         text: async () => JSON.stringify({ error: 'Bad request' })
@@ -130,7 +131,7 @@ describe('Comment API Functions', () => {
         ]
       };
 
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify(mockComments)
       });
@@ -150,7 +151,7 @@ describe('Comment API Functions', () => {
     });
 
     it('should throw error on failed request', async () => {
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
         status: 404,
         text: async () => JSON.stringify({ error: 'Chapter not found' })
@@ -164,7 +165,7 @@ describe('Comment API Functions', () => {
 
   describe('deleteComment', () => {
     it('should delete comment successfully', async () => {
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify({ success: true })
       });
@@ -185,7 +186,7 @@ describe('Comment API Functions', () => {
     });
 
     it('should throw error on failed request', async () => {
-      (global.fetch as any).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
         status: 403,
         text: async () => JSON.stringify({ error: 'Forbidden' })

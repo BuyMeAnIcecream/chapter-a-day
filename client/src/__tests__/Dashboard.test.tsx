@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dashboard } from '../pages/Dashboard';
@@ -47,11 +48,11 @@ describe('Dashboard Comments', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (api.fetchToday as any).mockResolvedValue(mockTodayData);
-    (api.fetchProgress as any).mockResolvedValue(mockProgressData);
-    (api.fetchVersion as any).mockResolvedValue({ version: '1.2.0' });
-    (api.fetchComments as any).mockResolvedValue({ comments: [] });
-    (api.fetchNotifications as any).mockResolvedValue({ notifications: [], unreadCount: 0 });
+    (api.fetchToday as Mock).mockResolvedValue(mockTodayData);
+    (api.fetchProgress as Mock).mockResolvedValue(mockProgressData);
+    (api.fetchVersion as Mock).mockResolvedValue({ version: '1.2.0' });
+    (api.fetchComments as Mock).mockResolvedValue({ comments: [] });
+    (api.fetchNotifications as Mock).mockResolvedValue({ notifications: [], unreadCount: 0 });
   });
 
   it('should display comments section', async () => {
@@ -100,7 +101,7 @@ describe('Dashboard Comments', () => {
       ]
     };
 
-    (api.fetchComments as any).mockResolvedValue(mockComments);
+    (api.fetchComments as Mock).mockResolvedValue(mockComments);
 
     render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
 
@@ -127,8 +128,8 @@ describe('Dashboard Comments', () => {
       replies: []
     };
 
-    (api.createComment as any).mockResolvedValue(mockNewComment);
-    (api.fetchComments as any)
+    (api.createComment as Mock).mockResolvedValue(mockNewComment);
+    (api.fetchComments as Mock)
       .mockResolvedValueOnce({ comments: [] })
       .mockResolvedValueOnce({ comments: [mockNewComment] });
 
@@ -186,9 +187,9 @@ describe('Dashboard Comments', () => {
       replies: []
     };
 
-    (api.fetchComments as any).mockResolvedValue(mockComments);
-    (api.createComment as any).mockResolvedValue(mockReply);
-    (api.fetchComments as any)
+    (api.fetchComments as Mock).mockResolvedValue(mockComments);
+    (api.createComment as Mock).mockResolvedValue(mockReply);
+    (api.fetchComments as Mock)
       .mockResolvedValueOnce(mockComments)
       .mockResolvedValueOnce({
         comments: [
@@ -258,7 +259,7 @@ describe('Dashboard Comments', () => {
       ]
     };
 
-    (api.fetchComments as any).mockResolvedValue(mockComments);
+    (api.fetchComments as Mock).mockResolvedValue(mockComments);
 
     render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
 
@@ -298,10 +299,10 @@ describe('Dashboard Comments', () => {
       ]
     };
 
-    (api.fetchComments as any)
+    (api.fetchComments as Mock)
       .mockResolvedValueOnce(mockComments)
       .mockResolvedValueOnce({ comments: [] });
-    (api.deleteComment as any).mockResolvedValue({ success: true });
+    (api.deleteComment as Mock).mockResolvedValue({ success: true });
 
     render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
 
@@ -369,7 +370,7 @@ describe('Dashboard Comments', () => {
       ]
     };
 
-    (api.fetchComments as any).mockResolvedValue(mockComments);
+    (api.fetchComments as Mock).mockResolvedValue(mockComments);
 
     render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
 

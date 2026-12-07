@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { fetchNotifications, markNotificationRead, markAllNotificationsRead, type Notification } from "../api";
 import { NotificationDropdown } from "./NotificationDropdown";
 import hornIcon from "../assets/horn-icon.svg";
@@ -16,7 +16,7 @@ export const NotificationBell = ({ token, onNavigateToComment }: Props) => {
   const bellRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     try {
       const data = await fetchNotifications(token);
       setNotifications(data.notifications);
@@ -26,7 +26,7 @@ export const NotificationBell = ({ token, onNavigateToComment }: Props) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     loadNotifications();
@@ -44,7 +44,7 @@ export const NotificationBell = ({ token, onNavigateToComment }: Props) => {
       clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
     };
-  }, [token]);
+  }, [loadNotifications]);
 
   // Close dropdown on outside click
   useEffect(() => {
