@@ -2,6 +2,8 @@
 
 A daily Bible reading app that delivers one chapter per day from the New Testament, with a community commenting system.
 
+**Live at [chapteraday.io](https://chapteraday.io/)**
+
 **Version 1.2.0**
 
 ## Features
