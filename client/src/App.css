@@ -157,6 +157,16 @@ button:disabled {
   color: #6b7280;
 }
 
+.attribution {
+  margin-top: 1.5rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.attribution a {
+  color: inherit;
+}
+
 .comments-section {
   margin-top: 2rem;
   padding-top: 2rem;

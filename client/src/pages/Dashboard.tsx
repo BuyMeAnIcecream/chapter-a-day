@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { CommentSection } from "../components/CommentSection";
 import { InfoButton } from "../components/InfoButton";
@@ -27,6 +27,12 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
     error,
     loadComments,
   } = useDashboardData(token);
+
+  // API.Bible requires every NKJV view to be reported to its fair-use system
+  const fumsToken = today?.chapter.fumsToken;
+  useEffect(() => {
+    if (fumsToken) window.fums?.("trackView", fumsToken);
+  }, [fumsToken]);
 
   const handleLoginPrompt = () => {
     setShowLoginModal(true);
@@ -117,6 +123,17 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
           </h2>
           <p className="muted">Date: {today.date}</p>
           <p className="content">{today.chapter.content}</p>
+          {today.chapter.translation === "NKJV" && (
+            <p className="muted attribution">
+              {today.chapter.copyright ||
+                "NKJV © 1982 Thomas Nelson. All rights reserved."}{" "}
+              Text provided by{" "}
+              <a href="https://api.bible" target="_blank" rel="noopener noreferrer">
+                API.Bible
+              </a>
+              . <a href="/copyright">Copyright</a>
+            </p>
+          )}
         </div>
 
         {token && (

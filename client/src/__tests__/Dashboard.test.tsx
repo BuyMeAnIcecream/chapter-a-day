@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,6 +45,10 @@ describe('Dashboard Comments', () => {
     },
     totalChapters: 260
   };
+
+  afterEach(() => {
+    delete window.fums;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -379,5 +383,36 @@ describe('Dashboard Comments', () => {
       expect(screen.getByText('First reply')).toBeInTheDocument();
       expect(screen.getByText('Second reply')).toBeInTheDocument();
     });
+  });
+  it('shows the NKJV notice and reports the view to API.Bible', async () => {
+    const fums = vi.fn();
+    window.fums = fums;
+    (api.fetchToday as Mock).mockResolvedValue({
+      ...mockTodayData,
+      chapter: {
+        ...mockTodayData.chapter,
+        translation: 'NKJV',
+        copyright: 'NKJV © Thomas Nelson',
+        fumsToken: 'fums-123',
+      },
+    });
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/NKJV © Thomas Nelson/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'API.Bible' })).toHaveAttribute('href', 'https://api.bible');
+    expect(screen.getByRole('link', { name: 'Copyright' })).toHaveAttribute('href', '/copyright');
+    expect(fums).toHaveBeenCalledWith('trackView', 'fums-123');
+  });
+
+  it('shows no NKJV notice for the KJV', async () => {
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Chapter content here')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('link', { name: 'API.Bible' })).not.toBeInTheDocument();
   });
 });

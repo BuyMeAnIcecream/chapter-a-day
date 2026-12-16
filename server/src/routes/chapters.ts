@@ -1,7 +1,8 @@
 import express from "express";
 import { PrismaClient } from "@prisma/client";
 import { optionalAuthMiddleware, authMiddleware, type AuthRequest } from "../middleware/auth";
-import { getDateKey, getStartOfDayPacific, getDaysSinceStart } from "../utils";
+import { getDateKey, getStartOfDayPacific, getDaysSinceStart, getTodayChapterIndex } from "../utils";
+import { getNkjvChapter, isNkjvEnabled } from "../nkjv";
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -17,7 +18,7 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
   }
 
   const daysSinceStart = getDaysSinceStart(today);
-  const todayChapterIndex = Math.min(daysSinceStart + 1, totalChapters);
+  const todayChapterIndex = getTodayChapterIndex(daysSinceStart, totalChapters);
 
   if (userId) {
     let progress = await prisma.progress.findUnique({
@@ -53,6 +54,26 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
     return res.status(404).json({ error: "Chapter not found" });
   }
 
+  // The website asks for the NKJV (?translation=nkjv) and shows the copyright
+  // notice and FUMS tracking API.Bible requires. Other clients (the iOS app)
+  // don't show those yet, so they keep getting the KJV from the database.
+  // The KJV is also the fallback when API.Bible isn't configured or reachable.
+  const wantsNkjv = String(req.query.translation ?? "").toLowerCase() === "nkjv";
+  let text = {
+    content: chapter.content,
+    translation: "KJV",
+    copyright: null as string | null,
+    fumsToken: null as string | null,
+  };
+  if (wantsNkjv && isNkjvEnabled()) {
+    try {
+      const nkjv = await getNkjvChapter(chapter.book, chapter.chapterNumber);
+      text = { translation: "NKJV", ...nkjv };
+    } catch (error) {
+      console.error("NKJV fetch failed, serving KJV:", error);
+    }
+  }
+
   return res.json({
     date: todayKey,
     progress: {
@@ -63,7 +84,7 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
       id: chapter.id,
       book: chapter.book,
       chapterNumber: chapter.chapterNumber,
-      content: chapter.content,
+      ...text,
     },
   });
 });
