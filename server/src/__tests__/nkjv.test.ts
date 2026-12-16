@@ -42,7 +42,7 @@ describe('GET /api/today with NKJV', () => {
     resetNkjvCache();
     fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
-    // The delivery start date is in the past, so today is clamped to the last chapter
+    // With a single chapter in the database, every day is that chapter
     await prisma.chapter.create({
       data: { sequence: 1, book: '1 John', chapterNumber: 4, content: '1 Beloved, believe not every spirit' },
     });

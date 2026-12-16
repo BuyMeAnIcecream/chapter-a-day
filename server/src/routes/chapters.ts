@@ -1,7 +1,7 @@
 import express from "express";
 import { PrismaClient } from "@prisma/client";
 import { optionalAuthMiddleware, authMiddleware, type AuthRequest } from "../middleware/auth";
-import { getDateKey, getStartOfDayPacific, getDaysSinceStart } from "../utils";
+import { getDateKey, getStartOfDayPacific, getDaysSinceStart, getTodayChapterIndex } from "../utils";
 import { getNkjvChapter, isNkjvEnabled } from "../nkjv";
 
 const router = express.Router();
@@ -18,7 +18,7 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
   }
 
   const daysSinceStart = getDaysSinceStart(today);
-  const todayChapterIndex = Math.min(daysSinceStart + 1, totalChapters);
+  const todayChapterIndex = getTodayChapterIndex(daysSinceStart, totalChapters);
 
   if (userId) {
     let progress = await prisma.progress.findUnique({
