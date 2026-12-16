@@ -72,7 +72,8 @@ export const fetchToday = async (token?: string | null) => {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const response = await fetch(`${getApiBase()}/api/today`, {
+  // The site shows the NKJV notice API.Bible requires, so it can ask for the NKJV
+  const response = await fetch(`${getApiBase()}/api/today?translation=nkjv`, {
     headers
   });
   return handleResponse<TodayResponse>(response);

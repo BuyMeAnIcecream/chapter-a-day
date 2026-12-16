@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Dashboard } from "./pages/Dashboard";
+import { Copyright } from "./pages/Copyright";
 import "./App.css";
 
 const TOKEN_KEY = "chapter_a_day_token";
@@ -26,6 +27,14 @@ function App() {
     setToken(null);
     setUsername(null);
   };
+
+  if (window.location.pathname === "/copyright") {
+    return (
+      <div className="app">
+        <Copyright />
+      </div>
+    );
+  }
 
   return (
     <div className="app">

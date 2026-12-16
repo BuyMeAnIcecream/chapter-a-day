@@ -6,7 +6,18 @@ export type AuthResponse = {
 export type TodayResponse = {
   date: string;
   progress: { currentChapterIndex: number; totalChapters: number };
-  chapter: { id: string; book: string; chapterNumber: number; content: string };
+  chapter: {
+    id: string;
+    book: string;
+    chapterNumber: number;
+    content: string;
+    /** "NKJV" (from API.Bible) or "KJV" (from our database) */
+    translation?: string;
+    /** Copyright notice to show with the text, when there is one */
+    copyright?: string | null;
+    /** API.Bible fair-use token, reported with fums("trackView", …) */
+    fumsToken?: string | null;
+  };
 };
 
 export type Comment = {
