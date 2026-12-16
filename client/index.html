@@ -36,11 +36,13 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <!-- API.Bible fair-use reporting (FUMS), required to show the NKJV -->
-    <script src="https://pkg.api.bible/fumsV3.min.js"></script>
+    <!-- API.Bible fair-use reporting (FUMS), required to show the NKJV.
+         The stub queues calls; the script replays window.fumsData when it loads,
+         so it can load async and never hold up the app. -->
     <script>
       window.fumsData = window.fumsData || [];
       window.fums = window.fums || function () { window.fumsData.push(arguments); };
     </script>
+    <script async src="https://pkg.api.bible/fumsV3.min.js"></script>
   </body>
 </html>

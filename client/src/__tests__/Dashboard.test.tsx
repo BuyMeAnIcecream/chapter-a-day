@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,6 +45,10 @@ describe('Dashboard Comments', () => {
     },
     totalChapters: 260
   };
+
+  afterEach(() => {
+    delete window.fums;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -401,7 +405,6 @@ describe('Dashboard Comments', () => {
     expect(screen.getByRole('link', { name: 'API.Bible' })).toHaveAttribute('href', 'https://api.bible');
     expect(screen.getByRole('link', { name: 'Copyright' })).toHaveAttribute('href', '/copyright');
     expect(fums).toHaveBeenCalledWith('trackView', 'fums-123');
-    delete window.fums;
   });
 
   it('shows no NKJV notice for the KJV', async () => {

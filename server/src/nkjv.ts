@@ -16,6 +16,12 @@
 const API_BASE = "https://rest.api.bible/v1";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 8000;
+/**
+ * After a failure (outage, bad key, NKJV not enabled), skip API.Bible for a while
+ * and serve the KJV right away. Without this, every page view would retry, wait
+ * on the timeout, and burn the Starter plan's 5,000 calls a month.
+ */
+const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
 
 /** App book names -> API.Bible book ids */
 export const BOOK_IDS: Record<string, string> = {
@@ -113,6 +119,7 @@ function getBibleId(): Promise<string> {
 }
 
 const cache = new Map<string, { at: number; chapter: Promise<NkjvChapter> }>();
+let failedUntil = 0;
 
 async function fetchChapter(bookId: string, chapterNumber: number): Promise<NkjvChapter> {
   const bibleId = await getBibleId();
@@ -128,9 +135,10 @@ async function fetchChapter(bookId: string, chapterNumber: number): Promise<Nkjv
     meta?: { fumsToken?: string };
   }>(`/bibles/${bibleId}/chapters/${bookId}.${chapterNumber}?${params}`);
 
-  const content = toVerseLines(data.content);
+  const content = toVerseLines(data?.content ?? "");
   if (!content) throw new Error(`API.Bible returned no verses for ${bookId}.${chapterNumber}`);
-  return { content, copyright: data.copyright.trim(), fumsToken: meta?.fumsToken ?? null };
+  // The website shows its own short NKJV notice when this is empty
+  return { content, copyright: (data.copyright ?? "").trim(), fumsToken: meta?.fumsToken ?? null };
 }
 
 /**
@@ -145,9 +153,16 @@ export function getNkjvChapter(book: string, chapterNumber: number): Promise<Nkj
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.chapter;
 
+  if (Date.now() < failedUntil) {
+    return Promise.reject(new Error("API.Bible failed recently; skipping it for a few minutes"));
+  }
+
   const chapter = fetchChapter(bookId, chapterNumber);
   cache.set(key, { at: Date.now(), chapter });
-  chapter.catch(() => cache.delete(key)); // don't cache failures
+  chapter.catch(() => {
+    cache.delete(key); // don't cache failures…
+    failedUntil = Date.now() + RETRY_AFTER_FAILURE_MS; // …but don't retry on every request either
+  });
 
   // Only today's chapter (and maybe yesterday's) is ever needed
   for (const [k, v] of cache) {
@@ -160,4 +175,5 @@ export function getNkjvChapter(book: string, chapterNumber: number): Promise<Nkj
 export function resetNkjvCache() {
   cache.clear();
   bibleIdPromise = null;
+  failedUntil = 0;
 }

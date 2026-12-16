@@ -22,9 +22,23 @@ describe('toVerseLines', () => {
 
 describe('GET /api/today with NKJV', () => {
   const originalFetch = global.fetch;
+  // index.ts loads server/.env, which may hold a real key: keep it out of these tests
+  const originalEnv = {
+    API_BIBLE_KEY: process.env.API_BIBLE_KEY,
+    NKJV_BIBLE_ID: process.env.NKJV_BIBLE_ID,
+  };
   let fetchMock: jest.Mock;
 
+  afterAll(() => {
+    for (const [name, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
   beforeEach(async () => {
+    delete process.env.API_BIBLE_KEY;
+    delete process.env.NKJV_BIBLE_ID;
     resetNkjvCache();
     fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -100,5 +114,30 @@ describe('GET /api/today with NKJV', () => {
     expect(res.status).toBe(200);
     expect(res.body.chapter).toMatchObject({ translation: 'KJV', content: '1 Beloved, believe not every spirit' });
     errorSpy.mockRestore();
+  });
+
+  it('does not retry API.Bible on every request after a failure', async () => {
+    process.env.API_BIBLE_KEY = 'test-key';
+    fetchMock.mockResolvedValue(jsonResponse({ error: 'nope' }, 401));
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await request(app).get('/api/today?translation=nkjv');
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    const second = await request(app).get('/api/today?translation=nkjv');
+
+    expect(callsAfterFirst).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
+    expect(second.body.chapter.translation).toBe('KJV');
+    errorSpy.mockRestore();
+  });
+
+  it('keeps the NKJV when API.Bible sends no copyright string', async () => {
+    process.env.API_BIBLE_KEY = 'test-key';
+    process.env.NKJV_BIBLE_ID = 'nkjv-id';
+    fetchMock.mockResolvedValue(jsonResponse({ data: { content: '[1] Beloved, do not believe' } }));
+
+    const res = await request(app).get('/api/today?translation=nkjv');
+
+    expect(res.body.chapter).toMatchObject({ translation: 'NKJV', copyright: '', fumsToken: null });
   });
 });
