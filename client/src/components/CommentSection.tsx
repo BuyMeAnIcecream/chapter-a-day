@@ -6,6 +6,7 @@ import {
 } from "../api";
 import { CommentContent } from "./CommentContent";
 import { ConfirmModal } from "./ConfirmModal";
+import { trackEvent } from "../utils/analytics";
 
 type Props = {
   chapterId: string;
@@ -53,6 +54,9 @@ export const CommentSection = ({
 
     try {
       await createComment(chapterId, content.trim(), token, parentId);
+      trackEvent(parentId ? "post_reply" : "post_comment", {
+        chapter: `${book} ${chapterNumber}`,
+      });
 
       if (parentId) {
         await loadComments(chapterId);

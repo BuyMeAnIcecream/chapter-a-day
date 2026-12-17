@@ -38,3 +38,22 @@ export function trackPageView(path: string, title?: string): void {
     page_title: title ?? document.title,
   });
 }
+
+type EventParams = Record<string, string | number | boolean>;
+
+/**
+ * Sends a GA4 event. Does nothing when GA isn't loaded (no VITE_GA_MEASUREMENT_ID
+ * at build time, dev builds, or an ad blocker), so callers never need to check.
+ */
+export function trackEvent(name: string, params: EventParams = {}): void {
+  if (typeof window.gtag !== "function") return;
+
+  window.gtag("event", name, params);
+}
+
+/** Where a chapter link sits on the page, sent as link_type */
+export type ChapterLinkType = "previous" | "next" | "today" | "chapter_title";
+
+export function trackChapterLinkClick(linkType: ChapterLinkType, destination: string): void {
+  trackEvent("chapter_link_click", { link_type: linkType, destination });
+}
