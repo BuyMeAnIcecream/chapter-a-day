@@ -12,7 +12,8 @@
  * /sitemap.xml lists the home page and every chapter page.
  */
 import express from "express";
-import { PrismaClient, type Chapter } from "@prisma/client";
+import type { Chapter } from "@prisma/client";
+import { prisma } from "../db";
 import {
   chapterPath,
   findChapterBySlug,
@@ -23,7 +24,6 @@ import {
 } from "../chapters";
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 const SITE_NAME = "Chapter a Day";
 const NKJV_NOTICE = "NKJV © 1982 Thomas Nelson. All rights reserved.";
@@ -191,6 +191,9 @@ router.get("/__ssr/body/:book/:chapterNumber", async (req, res) => {
   return sendHtml(res, await renderChapterBody(chapter, text));
 });
 
+const latest = (dates: Array<Date | null>): Date | null =>
+  dates.reduce<Date | null>((max, date) => (date && (!max || date > max) ? date : max), null);
+
 router.get("/sitemap.xml", async (_req, res) => {
   const [chapters, lastComments] = await Promise.all([
     prisma.chapter.findMany({
@@ -210,7 +213,9 @@ router.get("/sitemap.xml", async (_req, res) => {
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
-    entry("/", new Date()),
+    // The home page changes daily, but a lastmod that's always "today" teaches
+    // search engines to ignore lastmod: date it by the latest comment instead
+    entry("/", latest(lastComments.map((row) => row._max.createdAt))),
     ...chapters.map((chapter) => entry(chapterPath(chapter), lastModified.get(chapter.id))),
     `</urlset>`,
     ``,

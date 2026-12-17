@@ -203,6 +203,15 @@ describe('GET /api/today with NKJV', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('serves the NKJV only for ?translation=nkjv', async () => {
+    process.env.API_BIBLE_KEY = 'test-key';
+
+    const res = await request(app).get('/api/today?translation=esv');
+
+    expect(res.body.chapter.translation).toBe('KJV');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('serves the KJV when the website asks for it', async () => {
     process.env.API_BIBLE_KEY = 'test-key';
 

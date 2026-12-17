@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { CommentSection } from "../components/CommentSection";
 import { InfoButton } from "../components/InfoButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { LoginModal } from "../components/LoginModal";
 import type { ChapterRef, Translation } from "../types";
+import { chapterPath } from "../utils/chapterPath";
 
 const TRANSLATION_KEY = "chapter_a_day_translation";
 const TRANSLATIONS: Translation[] = ["NKJV", "KJV"];
@@ -51,6 +52,7 @@ export const Dashboard = ({
     loading,
     error,
     loadComments,
+    translationError,
   } = useDashboardData(token, chapterRef, translation);
 
   // API.Bible requires every NKJV view to be reported to its fair-use system
@@ -71,9 +73,9 @@ export const Dashboard = ({
     setShowLoginModal(true);
   };
 
-  const scrollToComment = (commentId: string) => {
+  const highlightComment = (commentId: string): boolean => {
     const commentElement = document.querySelector(
-      `[data-comment-id="${commentId}"]`
+      `[data-comment-id="${CSS.escape(commentId)}"]`
     );
     if (commentElement) {
       commentElement.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -82,7 +84,30 @@ export const Dashboard = ({
         commentElement.classList.remove("comment-highlight");
       }, 2000);
     }
+    return Boolean(commentElement);
   };
+
+  /** A notification's comment: here if it's on this page, otherwise on its chapter's page */
+  const scrollToComment = (
+    commentId: string,
+    chapter: { book: string; chapterNumber: number }
+  ) => {
+    if (highlightComment(commentId)) return;
+    window.location.assign(
+      `${chapterPath(chapter.book, chapter.chapterNumber)}#comment-${encodeURIComponent(commentId)}`
+    );
+  };
+
+  // Arriving from a notification on another page: /romans/8#comment-<id>
+  const commentFromHash = window.location.hash.startsWith("#comment-")
+    ? decodeURIComponent(window.location.hash.slice("#comment-".length))
+    : null;
+  const hashHandled = useRef(false);
+  useEffect(() => {
+    if (!commentFromHash || hashHandled.current || commentsLoading || comments.length === 0) return;
+    hashHandled.current = true;
+    highlightComment(commentFromHash);
+  }, [commentFromHash, commentsLoading, comments]);
 
   if (loading) {
     return <div className="panel">Loading your chapter...</div>;
@@ -183,6 +208,7 @@ export const Dashboard = ({
             </div>
           </div>
           {today.date && <p className="muted">Date: {today.date}</p>}
+          {translationError && <p className="error">{translationError}</p>}
           {translation === "NKJV" && today.chapter.translation === "KJV" && (
             <p className="muted">
               The NKJV can't be loaded right now, so this is the KJV.

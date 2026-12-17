@@ -489,4 +489,51 @@ describe('Dashboard Comments', () => {
     expect(screen.queryByText(/Chapter 1 of 260/)).not.toBeInTheDocument();
     expect(document.title).toBe('1 Corinthians 13 – Read & Discuss | Chapter a Day');
   });
+  it("opens a notification's comment on its own chapter page when it isn't on this one", async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
+    (api.fetchNotifications as Mock).mockResolvedValue({
+      notifications: [
+        {
+          id: 'n-1',
+          commentId: 'reply-9',
+          parentCommentId: 'c-1',
+          read: true,
+          createdAt: new Date().toISOString(),
+          comment: { id: 'reply-9', content: 'Amen', user: { username: 'friend' }, chapter: { book: '1 Corinthians', chapterNumber: 13 } },
+          parentComment: { id: 'c-1', content: 'Love' },
+        },
+      ],
+      unreadCount: 0,
+    });
+
+    try {
+      render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByText('Chapter content here')).toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'Notifications' }));
+      await user.click(await screen.findByText(/"Amen"/));
+
+      expect(assign).toHaveBeenCalledWith('/1-corinthians/13#comment-reply-9');
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    }
+  });
+
+  it('says so when switching translation fails, and keeps the text', async () => {
+    const user = userEvent.setup();
+    (api.fetchToday as Mock)
+      .mockResolvedValueOnce({ ...mockTodayData, chapter: { ...mockTodayData.chapter, translation: 'NKJV', content: 'NKJV text' } })
+      .mockRejectedValueOnce(new Error('Network down'));
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+    await waitFor(() => expect(screen.getByText('NKJV text')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'KJV' }));
+
+    await waitFor(() => expect(screen.getByText("Couldn't load the KJV. Please try again.")).toBeInTheDocument());
+    expect(screen.getByText('NKJV text')).toBeInTheDocument();
+  });
 });

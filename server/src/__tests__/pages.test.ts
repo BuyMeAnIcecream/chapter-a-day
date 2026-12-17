@@ -122,6 +122,12 @@ describe('chapter pages', () => {
   });
 
   describe('GET /sitemap.xml', () => {
+    it('leaves the home page undated when nobody has commented', async () => {
+      process.env.SITE_URL = 'https://example.test';
+      const res = await request(app).get('/sitemap.xml');
+      expect(res.text).toContain('<url><loc>https://example.test/</loc></url>');
+    });
+
     it('lists the home page and every chapter in reading order', async () => {
       process.env.SITE_URL = 'https://example.test';
       await addComment(2, 'A thought');
@@ -139,6 +145,8 @@ describe('chapter pages', () => {
       ]);
       // Dated by its latest comment
       expect(res.text).toMatch(/1-corinthians\/2<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+      // The home page too, by the latest comment anywhere (not "now" on every request)
+      expect(res.text).toMatch(/example\.test\/<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
       expect(res.text).toMatch(/1-corinthians\/1<\/loc><\/url>/);
     });
   });
