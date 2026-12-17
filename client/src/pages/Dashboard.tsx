@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { CommentSection } from "../components/CommentSection";
 import { InfoButton } from "../components/InfoButton";
@@ -6,6 +6,7 @@ import { NotificationBell } from "../components/NotificationBell";
 import { LoginModal } from "../components/LoginModal";
 import type { ChapterRef, Translation } from "../types";
 import { chapterPath } from "../utils/chapterPath";
+import { trackChapterLinkClick, trackEvent, type ChapterLinkType } from "../utils/analytics";
 
 const TRANSLATION_KEY = "chapter_a_day_translation";
 const TRANSLATIONS: Translation[] = ["NKJV", "KJV"];
@@ -15,6 +16,18 @@ const initialTranslation = (): Translation => {
   const fromUrl = new URLSearchParams(window.location.search).get("translation");
   const choice = fromUrl ?? localStorage.getItem(TRANSLATION_KEY);
   return choice?.toUpperCase() === "KJV" ? "KJV" : "NKJV";
+};
+
+/**
+ * Click handlers for a chapter link, reporting which link it was and where it goes.
+ * onAuxClick catches a middle click, which opens the link in a new tab.
+ */
+const trackLink = (linkType: ChapterLinkType) => {
+  const report = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.type === "auxclick" && event.button !== 1) return;
+    trackChapterLinkClick(linkType, event.currentTarget.getAttribute("href") ?? "");
+  };
+  return { onClick: report, onAuxClick: report };
 };
 
 type Props = {
@@ -37,8 +50,11 @@ export const Dashboard = ({
   const [translation, setTranslation] = useState<Translation>(initialTranslation);
 
   const chooseTranslation = (choice: Translation) => {
+    // Saved even when it's already showing, e.g. to keep a ?translation=kjv link's choice
     localStorage.setItem(TRANSLATION_KEY, choice);
+    if (choice === translation) return;
     setTranslation(choice);
+    trackEvent("select_translation", { translation: choice });
   };
 
   const {
@@ -185,7 +201,11 @@ export const Dashboard = ({
             <h2>
               {/* Today's chapter links to its own page, for sharing */}
               {!chapterRef && today.chapter.path ? (
-                <a href={today.chapter.path} className="chapter-link">
+                <a
+                  href={today.chapter.path}
+                  className="chapter-link"
+                  {...trackLink("chapter_title")}
+                >
                   {today.chapter.book} {today.chapter.chapterNumber}
                 </a>
               ) : (
@@ -231,13 +251,23 @@ export const Dashboard = ({
         {chapterRef && (
           <nav className="chapter-nav" aria-label="Chapters">
             {today.previous && (
-              <a href={today.previous.path} rel="prev">
+              <a
+                href={today.previous.path}
+                rel="prev"
+                {...trackLink("previous")}
+              >
                 ← {today.previous.book} {today.previous.chapterNumber}
               </a>
             )}
-            <a href="/">Today's chapter</a>
+            <a href="/" {...trackLink("today")}>
+              Today's chapter
+            </a>
             {today.next && (
-              <a href={today.next.path} rel="next">
+              <a
+                href={today.next.path}
+                rel="next"
+                {...trackLink("next")}
+              >
                 {today.next.book} {today.next.chapterNumber} →
               </a>
             )}

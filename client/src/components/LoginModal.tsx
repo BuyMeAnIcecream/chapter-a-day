@@ -1,5 +1,6 @@
 import { type FormEvent, useState, useEffect, useRef } from "react";
 import { loginUser, registerUser } from "../api";
+import { trackEvent } from "../utils/analytics";
 import "./LoginModal.css";
 
 type Props = {
@@ -26,6 +27,8 @@ export const LoginModal = ({ isOpen, onClose, onAuthSuccess }: Props) => {
         mode === "login"
           ? await loginUser(username, password)
           : await registerUser(username, password);
+      // GA4's recommended event names, so they show up in its standard reports
+      trackEvent(mode === "login" ? "login" : "sign_up", { method: "password" });
       onAuthSuccess(auth.token, auth.user.username);
       onClose();
       setUsername("");

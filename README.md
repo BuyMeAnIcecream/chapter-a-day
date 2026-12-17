@@ -162,6 +162,10 @@ npm run test:coverage # With coverage
 - **Notification**: Reply notifications for users
 - **AppConfig**: Key-value config (e.g. version)
 
+## Search & tracking
+
+`client/public/robots.txt` allows search engines and AI search/answer crawlers, blocks AI training crawlers, and points at the generated `/sitemap.xml`. Google Analytics 4 loads when `VITE_GA_MEASUREMENT_ID` is set at build time and records translation switches, comments, replies, sign-ups, log-ins and chapter-link clicks. See [docs/search-and-tracking.md](./docs/search-and-tracking.md) for the event list and the one-time setup steps: Google Search Console, Bing Webmaster Tools, linking GA4, an AI-referrals segment, and Cloudflare's AI Crawl Control.
+
 ## Development
 
 See individual README files for more details:
