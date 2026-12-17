@@ -22,11 +22,11 @@ This guide will help you deploy your Chapter-a-Day app to Railway.
 3. Railway will try to auto-detect - **you'll see a Railpack error, that's expected!**
 4. Click on the service you just created
 5. Go to **"Settings"** tab
-6. Under **"Source"**, set **Root Directory** to: `server`
+6. Under **"Source"**, leave **Root Directory** empty (the repo root). The root `railway.toml` points the build at `server/Dockerfile`, which only builds from the repo root
 7. Under **"Build"** section:
    - Click the dropdown that says **"Nixpacks"** or **"Railpack"**
    - Change it to **"Dockerfile"**
-   - The Dockerfile path should auto-fill as `Dockerfile` (which is correct since root is now `server`)
+   - The Dockerfile path comes from the root `railway.toml`: `server/Dockerfile`
 8. Click **"Save"** or the changes will auto-save
 9. Go to **"Variables"** tab and add:
    - `DATABASE_URL` = (paste the PostgreSQL connection string from Step 1)
@@ -83,8 +83,8 @@ If you need to update the client's API URL after deployment:
 ## Quick Reference
 
 **For Server Service:**
-- Root Directory: `server`
-- Build: Dockerfile (auto-detected)
+- Root Directory: empty (repo root)
+- Build: Dockerfile `server/Dockerfile`, from the root `railway.toml`
 - Variables needed: `DATABASE_URL`, `JWT_SECRET`, `PORT=4000`, `NODE_ENV=production`
 
 **For Client Service:**
@@ -92,13 +92,13 @@ If you need to update the client's API URL after deployment:
 - Build: Dockerfile (auto-detected)
 - Variables needed: `VITE_API_URL` (your server's Railway URL)
 
-**Important:** Make sure to set the **Root Directory** in Settings → Source, otherwise Railway will look at the repo root and fail!
+**Important:** The client needs **Root Directory** `client` in Settings → Source. The server must stay at the repo root: with Root Directory `server` its Dockerfile can't find the files it copies.
 
 ## Troubleshooting
 
 - **"Railpack could not determine how to build"**: This is normal! Just go to Settings → Build and change from "Nixpacks" to "Dockerfile", then set the Root Directory
 - **Build fails**: Check the build logs in Railway dashboard
-- **Dockerfile not found**: Make sure Root Directory is set correctly (`server` or `client`)
+- **Dockerfile not found**: Make sure Root Directory is set correctly (empty for the server, `client` for the client)
 - **Database connection errors**: Verify `DATABASE_URL` is correct in server variables
 - **CORS errors**: The server is configured to allow all origins in production
 - **Client can't reach server**: Verify `VITE_API_URL` matches your server's public URL
