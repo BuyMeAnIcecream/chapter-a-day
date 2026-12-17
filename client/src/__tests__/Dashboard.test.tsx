@@ -49,6 +49,7 @@ describe('Dashboard Comments', () => {
 
   afterEach(() => {
     delete window.fums;
+    delete window.gtag;
     localStorage.clear();
   });
 
@@ -535,5 +536,118 @@ describe('Dashboard Comments', () => {
 
     await waitFor(() => expect(screen.getByText("Couldn't load the KJV. Please try again.")).toBeInTheDocument());
     expect(screen.getByText('NKJV text')).toBeInTheDocument();
+  });
+
+  describe('GA4 events', () => {
+    beforeEach(() => {
+      window.gtag = vi.fn();
+    });
+
+    it('reports a translation switch with the chosen translation, once', async () => {
+      const user = userEvent.setup();
+      (api.fetchToday as Mock).mockImplementation(async (_token: string | null, translation: string) => ({
+        ...mockTodayData,
+        chapter: { ...mockTodayData.chapter, translation, content: `${translation} text` },
+      }));
+
+      render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByText('NKJV text')).toBeInTheDocument());
+
+      // Already showing the NKJV: nothing to report
+      await user.click(screen.getByRole('button', { name: 'NKJV' }));
+      expect(window.gtag).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'KJV' }));
+      await waitFor(() => expect(screen.getByText('KJV text')).toBeInTheDocument());
+      expect(window.gtag).toHaveBeenCalledTimes(1);
+      expect(window.gtag).toHaveBeenCalledWith('event', 'select_translation', { translation: 'KJV' });
+    });
+
+    it('reports a posted comment and a posted reply', async () => {
+      const user = userEvent.setup();
+      const existing = {
+        id: 'comment-1',
+        content: 'First',
+        createdAt: '2024-01-01T01:00:00Z',
+        updatedAt: '2024-01-01T01:00:00Z',
+        user: { id: 'user-2', username: 'someone' },
+        parentId: null,
+        replies: [],
+      };
+      (api.fetchComments as Mock).mockResolvedValue({ comments: [existing] });
+      (api.createComment as Mock).mockResolvedValue({});
+
+      render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByText('First')).toBeInTheDocument());
+
+      await user.type(screen.getByPlaceholderText('Add a comment...'), 'New comment');
+      await user.click(screen.getByText('Post Comment'));
+      await waitFor(() =>
+        expect(window.gtag).toHaveBeenCalledWith('event', 'post_comment', { chapter: 'Matthew 1' })
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Reply' }));
+      await user.type(screen.getByPlaceholderText('Write a reply...'), 'A reply');
+      await user.click(screen.getByText('Post Reply'));
+      await waitFor(() =>
+        expect(window.gtag).toHaveBeenCalledWith('event', 'post_reply', { chapter: 'Matthew 1' })
+      );
+    });
+
+    it('does not report a comment that failed to post', async () => {
+      const user = userEvent.setup();
+      (api.createComment as Mock).mockRejectedValue(new Error('Server error'));
+
+      render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByPlaceholderText('Add a comment...')).toBeInTheDocument());
+
+      await user.type(screen.getByPlaceholderText('Add a comment...'), 'New comment');
+      await user.click(screen.getByText('Post Comment'));
+      await waitFor(() => expect(screen.getByText('Server error')).toBeInTheDocument());
+      expect(window.gtag).not.toHaveBeenCalled();
+    });
+
+    it("reports clicks on a chapter page's links and on today's chapter title", async () => {
+      const user = userEvent.setup();
+      // jsdom can't navigate; stop the links from trying once React has seen the click
+      const stopNavigation = (event: Event) => event.preventDefault();
+      document.addEventListener('click', stopNavigation);
+      (api.fetchChapter as Mock).mockResolvedValue({
+        chapter: { id: 'chapter-200', book: '1 Corinthians', chapterNumber: 13, path: '/1-corinthians/13', content: 'Love suffers long', translation: 'KJV' },
+        previous: { book: '1 Corinthians', chapterNumber: 12, path: '/1-corinthians/12' },
+        next: { book: '1 Corinthians', chapterNumber: 14, path: '/1-corinthians/14' },
+      });
+
+      try {
+        const { unmount } = render(
+          <Dashboard
+            token={null}
+            username={null}
+            onLogout={mockOnLogout}
+            onAuthSuccess={mockOnAuthSuccess}
+            chapterRef={{ book: '1-corinthians', chapterNumber: 13 }}
+          />
+        );
+        await waitFor(() => expect(screen.getByText('Love suffers long')).toBeInTheDocument());
+
+        await user.click(screen.getByRole('link', { name: '← 1 Corinthians 12' }));
+        await user.click(screen.getByRole('link', { name: '1 Corinthians 14 →' }));
+        await user.click(screen.getByRole('link', { name: "Today's chapter" }));
+        expect(window.gtag).toHaveBeenNthCalledWith(1, 'event', 'chapter_link_click', { link_type: 'previous', destination: '/1-corinthians/12' });
+        expect(window.gtag).toHaveBeenNthCalledWith(2, 'event', 'chapter_link_click', { link_type: 'next', destination: '/1-corinthians/14' });
+        expect(window.gtag).toHaveBeenNthCalledWith(3, 'event', 'chapter_link_click', { link_type: 'today', destination: '/' });
+        unmount();
+
+        (api.fetchToday as Mock).mockResolvedValue({
+          ...mockTodayData,
+          chapter: { ...mockTodayData.chapter, path: '/matthew/1' },
+        });
+        render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+        await user.click(await screen.findByRole('link', { name: 'Matthew 1' }));
+        expect(window.gtag).toHaveBeenLastCalledWith('event', 'chapter_link_click', { link_type: 'chapter_title', destination: '/matthew/1' });
+      } finally {
+        document.removeEventListener('click', stopNavigation);
+      }
+    });
   });
 });
