@@ -52,7 +52,7 @@ export function trackEvent(name: string, params: EventParams = {}): void {
 }
 
 /** Where a chapter link sits on the page, sent as link_type */
-export type ChapterLinkType = "previous" | "next" | "today" | "chapter_title";
+export type ChapterLinkType = "previous" | "next" | "today" | "chapter_title" | "books";
 
 export function trackChapterLinkClick(linkType: ChapterLinkType, destination: string): void {
   trackEvent("chapter_link_click", { link_type: linkType, destination });

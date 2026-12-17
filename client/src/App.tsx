@@ -1,17 +1,12 @@
 import { useState } from "react";
 import { Dashboard } from "./pages/Dashboard";
 import { Copyright } from "./pages/Copyright";
-import type { ChapterRef } from "./types";
+import { BookPage, BooksIndex } from "./pages/Books";
+import { parseRoute } from "./utils/routes";
 import "./App.css";
 
 const TOKEN_KEY = "chapter_a_day_token";
 const USERNAME_KEY = "chapter_a_day_username";
-
-/** A chapter page like /john/3 or /1-corinthians/13 (the server 404s unknown books) */
-const parseChapterRef = (pathname: string): ChapterRef | null => {
-  const match = pathname.match(/^\/([a-z0-9-]+)\/(\d{1,3})\/?$/i);
-  return match ? { book: match[1].toLowerCase(), chapterNumber: Number(match[2]) } : null;
-};
 
 function App() {
   const [token, setToken] = useState<string | null>(
@@ -35,10 +30,28 @@ function App() {
     setUsername(null);
   };
 
-  if (window.location.pathname === "/copyright") {
+  const route = parseRoute(window.location.pathname);
+
+  if (route.page === "copyright") {
     return (
       <div className="app">
         <Copyright />
+      </div>
+    );
+  }
+
+  if (route.page === "books") {
+    return (
+      <div className="app">
+        <BooksIndex />
+      </div>
+    );
+  }
+
+  if (route.page === "book") {
+    return (
+      <div className="app">
+        <BookPage slug={route.book} />
       </div>
     );
   }
@@ -50,7 +63,7 @@ function App() {
         username={username} 
         onLogout={handleLogout}
         onAuthSuccess={handleAuthSuccess}
-        chapterRef={parseChapterRef(window.location.pathname)}
+        chapterRef={route.page === "chapter" ? route.chapterRef : null}
       />
     </div>
   );
