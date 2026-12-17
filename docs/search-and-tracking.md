@@ -15,7 +15,7 @@ What the code does, and the one-time setup steps that happen outside the repo.
   | `post_reply` | A reply is posted | `chapter` |
   | `sign_up` | An account is created | `method: password` |
   | `login` | The reader logs in | `method: password` |
-  | `chapter_link_click` | A click on previous/next/today on a chapter page, or on today's chapter title | `link_type` (`previous`, `next`, `today`, `chapter_title`), `destination` (the path) |
+  | `chapter_link_click` | A click on previous/next/today on a chapter page, on today's chapter title, or on "Browse all books" | `link_type` (`previous`, `next`, `today`, `chapter_title`, `books`), `destination` (the path) |
 
   `sign_up` and `login` are GA4's recommended names, so they appear in its standard reports.
 

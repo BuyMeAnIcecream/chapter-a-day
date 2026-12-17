@@ -81,11 +81,13 @@ function headTags(page: {
   path: string;
   ogType: "article" | "website";
   structuredData: unknown[];
+  noindex?: boolean;
 }): string {
   const url = `${siteUrl()}${page.path}`;
   const image = `${siteUrl()}/og-image.png`;
   return [
     `<title>${escapeHtml(page.title)}</title>`,
+    ...(page.noindex ? [`<meta name="robots" content="noindex" />`] : []),
     `<meta name="description" content="${escapeHtml(page.description)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     `<meta property="og:title" content="${escapeHtml(page.title)}" />`,
@@ -324,7 +326,7 @@ router.get("/__ssr/head/books", async (_req, res) => {
   const pageTitle = `${BOOKS_HEADING} – Matthew to Revelation | ${SITE_NAME}`;
   const description =
     `All ${books.length} books of the New Testament, from Matthew to Revelation. ` +
-    `Pick a book, read any of its ${chapterTotal} chapters in the NKJV or KJV, and join the discussion.`;
+    `Pick a book, read any of the ${chapterTotal} chapters in the NKJV or KJV, and join the discussion.`;
 
   return sendHtml(
     res,
@@ -396,6 +398,8 @@ router.get("/__ssr/head/:book", async (req, res) => {
       description,
       path: book.path,
       ogType: "website",
+      // A book with no chapters on the site yet (a partly seeded database) is an empty page
+      noindex: book.chapterCount === 0,
       structuredData: [
         {
           "@context": "https://schema.org",
@@ -471,6 +475,7 @@ router.get("/sitemap.xml", async (_req, res) => {
     entry("/books"),
     ...books.flatMap((book) => {
       const bookChapters = chaptersOf(book.book);
+      if (!bookChapters.length) return [];
       return [
         entry(book.path, latest(bookChapters.map((chapter) => lastModified.get(chapter.id)))),
         ...bookChapters.map((chapter) => entry(chapterPath(chapter), lastModified.get(chapter.id))),

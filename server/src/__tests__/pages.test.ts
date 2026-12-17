@@ -246,6 +246,11 @@ describe('chapter pages', () => {
       );
     });
 
+    it('keeps a book with no chapters here out of search results', async () => {
+      const res = await request(app).get('/__ssr/head/matthew');
+      expect(res.text).toContain('<meta name="robots" content="noindex" />');
+    });
+
     it('answers 200 with noindex for a book that does not exist', async () => {
       const res = await request(app).get('/__ssr/head/genesis');
       expect(res.status).toBe(200);
@@ -339,17 +344,17 @@ describe('chapter pages', () => {
       expect(res.status).toBe(200);
       expect(res.type).toBe('application/xml');
       const locs = [...res.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-      // Home, the books index, then each book's page followed by its chapters
-      expect(locs.slice(0, 2)).toEqual(['https://example.test/', 'https://example.test/books']);
-      expect(locs).toHaveLength(2 + 27 + 3);
-      expect(locs.slice(locs.indexOf('https://example.test/romans'), locs.indexOf('https://example.test/romans') + 5)).toEqual([
+      // Home, the books index, then each book's page followed by its chapters,
+      // leaving out the books that have no chapters here
+      expect(locs).toEqual([
+        'https://example.test/',
+        'https://example.test/books',
         'https://example.test/romans',
         'https://example.test/romans/16',
         'https://example.test/1-corinthians',
         'https://example.test/1-corinthians/1',
         'https://example.test/1-corinthians/2',
       ]);
-      expect(locs[locs.length - 1]).toBe('https://example.test/revelation');
       // A book's page is dated by the latest comment on its chapters
       expect(res.text).toMatch(/1-corinthians<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
       expect(res.text).toMatch(/example\.test\/romans<\/loc><\/url>/);
