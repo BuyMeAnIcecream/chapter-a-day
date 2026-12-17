@@ -1,5 +1,5 @@
 import express from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../db";
 import { optionalAuthMiddleware, authMiddleware, type AuthRequest } from "../middleware/auth";
 import { getDateKey, getStartOfDayPacific, getDaysSinceStart, getTodayChapterIndex } from "../utils";
 import {
@@ -11,7 +11,6 @@ import {
 } from "../chapters";
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 router.get("/today", optionalAuthMiddleware, async (req, res) => {
   const userId = (req as AuthRequest).userId;
@@ -60,11 +59,11 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
     return res.status(404).json({ error: "Chapter not found" });
   }
 
-  // The website asks for a translation (?translation=nkjv or kjv) and shows the
-  // copyright notice and FUMS tracking API.Bible requires for the NKJV. Other
-  // clients (the iOS app) don't show those yet, so without the parameter they
-  // keep getting the KJV from the database.
-  const text = await getChapterText(chapter, req.query.translation ? parseTranslation(req.query.translation) : "KJV");
+  // The website asks for ?translation=nkjv (or kjv) and shows the copyright
+  // notice and FUMS tracking API.Bible requires for the NKJV. Other clients (the
+  // iOS app) don't show those yet, so only ?translation=nkjv gets the NKJV.
+  const wantsNkjv = String(req.query.translation ?? "").toLowerCase() === "nkjv";
+  const text = await getChapterText(chapter, wantsNkjv ? "NKJV" : "KJV");
 
   return res.json({
     date: todayKey,

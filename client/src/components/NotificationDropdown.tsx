@@ -6,7 +6,10 @@ type Props = {
   loading: boolean;
   onMarkAsRead: (notificationId: string) => void;
   onMarkAllAsRead: () => void;
-  onNavigateToComment?: (commentId: string) => void;
+  onNavigateToComment?: (
+    commentId: string,
+    chapter: { book: string; chapterNumber: number }
+  ) => void;
 };
 
 export const NotificationDropdown = forwardRef<HTMLDivElement, Props>(
@@ -63,7 +66,7 @@ export const NotificationDropdown = forwardRef<HTMLDivElement, Props>(
                       onMarkAsRead(notification.id);
                     }
                     if (onNavigateToComment) {
-                      onNavigateToComment(notification.commentId);
+                      onNavigateToComment(notification.commentId, notification.comment.chapter);
                     }
                   }}
                 >

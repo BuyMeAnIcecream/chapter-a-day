@@ -5,7 +5,10 @@ import hornIcon from "../assets/horn-icon.svg";
 
 type Props = {
   token: string;
-  onNavigateToComment?: (commentId: string) => void;
+  onNavigateToComment?: (
+    commentId: string,
+    chapter: { book: string; chapterNumber: number }
+  ) => void;
 };
 
 export const NotificationBell = ({ token, onNavigateToComment }: Props) => {
@@ -112,10 +115,10 @@ export const NotificationBell = ({ token, onNavigateToComment }: Props) => {
           loading={loading}
           onMarkAsRead={handleMarkAsRead}
           onMarkAllAsRead={handleMarkAllAsRead}
-          onNavigateToComment={(commentId) => {
+          onNavigateToComment={(commentId, chapter) => {
             setIsOpen(false);
             if (onNavigateToComment) {
-              onNavigateToComment(commentId);
+              onNavigateToComment(commentId, chapter);
             }
           }}
         />

@@ -26,6 +26,8 @@ export function useDashboardData(
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
+  /** Set when switching translation failed: the text on screen is still the old one */
+  const [translationError, setTranslationError] = useState<string | null>(null);
   /** What was last loaded, so a translation switch doesn't reload everything */
   const loadedKey = useRef<string | null>(null);
 
@@ -54,6 +56,7 @@ export function useDashboardData(
     let active = true;
     const key = `${token ?? ""}|${refBook ?? "today"}|${refNumber ?? ""}`;
     const onlyTranslationChanged = loadedKey.current === key;
+    setTranslationError(null);
     if (!onlyTranslationChanged) {
       setLoading(true);
       setError(null);
@@ -103,8 +106,10 @@ export function useDashboardData(
         console.error("Error loading data:", err);
         if (message.includes("Authorization") && !token) {
           console.log("Auth not required for public viewing");
-        } else if (!onlyTranslationChanged) {
-          // A failed translation switch keeps the text already on screen
+        } else if (onlyTranslationChanged) {
+          // Keep the text already on screen, and say it didn't switch
+          setTranslationError(`Couldn't load the ${translation}. Please try again.`);
+        } else {
           setError(message);
         }
       } finally {
@@ -128,5 +133,6 @@ export function useDashboardData(
     loading,
     error,
     loadComments,
+    translationError,
   };
 }

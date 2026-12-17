@@ -1,7 +1,6 @@
-import { PrismaClient, type Chapter } from "@prisma/client";
+import type { Chapter } from "@prisma/client";
+import { prisma } from "./db";
 import { BOOK_IDS, getNkjvChapter, isNkjvEnabled } from "./nkjv";
-
-const prisma = new PrismaClient();
 
 export type Translation = "NKJV" | "KJV";
 

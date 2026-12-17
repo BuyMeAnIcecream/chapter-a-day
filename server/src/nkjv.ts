@@ -18,9 +18,7 @@
  * text from the database.
  */
 
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./db";
 
 const API_BASE = "https://rest.api.bible/v1";
 const DAY_MS = 24 * 60 * 60 * 1000;
