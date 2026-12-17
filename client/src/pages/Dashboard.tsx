@@ -4,9 +4,11 @@ import { CommentSection } from "../components/CommentSection";
 import { InfoButton } from "../components/InfoButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { LoginModal } from "../components/LoginModal";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 import type { ChapterRef, Translation } from "../types";
 import { chapterPath } from "../utils/chapterPath";
 import { trackChapterLinkClick, trackEvent, type ChapterLinkType } from "../utils/analytics";
+import { bookSlug } from "../utils/routes";
 
 const TRANSLATION_KEY = "chapter_a_day_translation";
 const TRANSLATIONS: Translation[] = ["NKJV", "KJV"];
@@ -196,6 +198,19 @@ export const Dashboard = ({
           </div>
         </div>
 
+        {chapterRef && (
+          <Breadcrumbs
+            crumbs={[
+              { name: "Home", path: "/" },
+              { name: today.chapter.book, path: `/${bookSlug(today.chapter.book)}` },
+              {
+                name: `${today.chapter.book} ${today.chapter.chapterNumber}`,
+                path: chapterPath(today.chapter.book, today.chapter.chapterNumber),
+              },
+            ]}
+          />
+        )}
+
         <div className="card">
           <div className="chapter-heading">
             <h2>
@@ -262,6 +277,7 @@ export const Dashboard = ({
             <a href="/" {...trackLink("today")}>
               Today's chapter
             </a>
+            <a href="/books">Browse all books</a>
             {today.next && (
               <a
                 href={today.next.path}
@@ -271,6 +287,11 @@ export const Dashboard = ({
                 {today.next.book} {today.next.chapterNumber} →
               </a>
             )}
+          </nav>
+        )}
+        {!chapterRef && (
+          <nav className="chapter-nav" aria-label="More">
+            <a href="/books">Browse all books</a>
           </nav>
         )}
 

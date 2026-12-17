@@ -511,6 +511,20 @@ describe('Dashboard Comments', () => {
     // Not today's chapter: no reading progress
     expect(screen.queryByText(/Chapter 1 of 260/)).not.toBeInTheDocument();
     expect(document.title).toBe('1 Corinthians 13 – Read & Discuss | Chapter a Day');
+    // Home › 1 Corinthians › 1 Corinthians 13, and a way to every other book
+    const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(breadcrumbs.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(breadcrumbs.getByRole('link', { name: '1 Corinthians' })).toHaveAttribute('href', '/1-corinthians');
+    expect(breadcrumbs.getByText('1 Corinthians 13')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Browse all books' })).toHaveAttribute('href', '/books');
+  });
+
+  it('links to every book from the home page, without breadcrumbs', async () => {
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => expect(screen.getByText('Chapter content here')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Browse all books' })).toHaveAttribute('href', '/books');
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
   });
   it("opens a notification's comment on its own chapter page when it isn't on this one", async () => {
     const user = userEvent.setup();

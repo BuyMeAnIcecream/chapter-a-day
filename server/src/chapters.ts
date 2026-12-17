@@ -67,3 +67,66 @@ export async function getNeighbours(chapter: Chapter) {
   ]);
   return { previous: toLink(previous), next: toLink(next) };
 }
+
+/** The 27 New Testament books in reading order */
+export const BOOKS: readonly string[] = Object.keys(BOOK_IDS);
+
+/** The name a book goes by in titles: "John" -> "Gospel of John" */
+const LONG_TITLES: Record<string, string> = {
+  Matthew: "Gospel of Matthew",
+  Mark: "Gospel of Mark",
+  Luke: "Gospel of Luke",
+  John: "Gospel of John",
+  Acts: "Acts of the Apostles",
+  Revelation: "Book of Revelation",
+};
+export const bookTitle = (book: string): string => LONG_TITLES[book] ?? book;
+
+/** "1 Corinthians" -> "/1-corinthians", the page listing its chapters */
+export const bookPath = (book: string): string => `/${bookSlug(book)}`;
+
+export type BookSummary = {
+  book: string;
+  title: string;
+  slug: string;
+  path: string;
+  chapterCount: number;
+};
+
+const toSummary = (book: string, chapterCount: number): BookSummary => ({
+  book,
+  title: bookTitle(book),
+  slug: bookSlug(book),
+  path: bookPath(book),
+  chapterCount,
+});
+
+/** Every book in order, with how many of its chapters the site has */
+export async function getBookSummaries(): Promise<BookSummary[]> {
+  const counts = await prisma.chapter.groupBy({ by: ["book"], _count: { _all: true } });
+  const countByBook = new Map(counts.map((row) => [row.book, row._count._all]));
+  return BOOKS.map((book) => toSummary(book, countByBook.get(book) ?? 0));
+}
+
+export type BookChapter = { chapterNumber: number; path: string; commentCount: number };
+
+/** A book's page by its URL slug: the book and its chapters with their comment counts, or null */
+export async function getBookBySlug(
+  slug: string,
+): Promise<{ book: BookSummary; chapters: BookChapter[] } | null> {
+  const book = bookFromSlug(slug);
+  if (!book) return null;
+  const rows = await prisma.chapter.findMany({
+    where: { book },
+    select: { book: true, chapterNumber: true, _count: { select: { comments: true } } },
+    orderBy: { chapterNumber: "asc" },
+  });
+  return {
+    book: toSummary(book, rows.length),
+    chapters: rows.map((row) => ({
+      chapterNumber: row.chapterNumber,
+      path: chapterPath(row),
+      commentCount: row._count.comments,
+    })),
+  };
+}

@@ -1,5 +1,7 @@
 import type {
   AuthResponse,
+  BookResponse,
+  BookSummary,
   ChapterRef,
   ChapterResponse,
   TodayResponse,
@@ -89,6 +91,18 @@ export const fetchToday = async (
     { headers }
   );
   return handleResponse<TodayResponse>(response);
+};
+
+/** The 27 New Testament books in order, for /books */
+export const fetchBooks = async () => {
+  const response = await fetch(`${getApiBase()}/api/books`);
+  return handleResponse<{ books: BookSummary[] }>(response);
+};
+
+/** A book and its chapters, by its page URL's slug ("1-corinthians") */
+export const fetchBook = async (slug: string) => {
+  const response = await fetch(`${getApiBase()}/api/books/${encodeURIComponent(slug)}`);
+  return handleResponse<BookResponse>(response);
 };
 
 /** Any chapter, by its page URL. Doesn't change reading progress. */

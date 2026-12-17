@@ -30,6 +30,19 @@ export type ChapterRef = { book: string; chapterNumber: number };
 
 export type ChapterLink = { book: string; chapterNumber: number; path: string };
 
+/** A New Testament book: "John", "Gospel of John", "john", "/john" */
+export type BookSummary = {
+  book: string;
+  title: string;
+  slug: string;
+  path: string;
+  chapterCount: number;
+};
+
+export type BookChapter = { chapterNumber: number; path: string; commentCount: number };
+
+export type BookResponse = { book: BookSummary; chapters: BookChapter[] };
+
 export type ChapterResponse = {
   chapter: TodayResponse["chapter"];
   previous: ChapterLink | null;
