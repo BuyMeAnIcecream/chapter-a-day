@@ -5,15 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/lamb_circle.svg" />
     <link rel="apple-touch-icon" href="/lamb_circle.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Chapter pages (/john/3) get their own title, description and preview tags:
+         nginx fills in the include below from the API server (see nginx.conf). Every
+         other page, or a chapter page when that fails, keeps the defaults in this block. -->
+    <!--# block name="default_head" -->
     <title>Chapter a Day</title>
 
     <meta name="description" content="Daily Bible reading app. One New Testament chapter per day in the NKJV with progress tracking and community comments." />
     <meta name="keywords" content="Bible, daily reading, New Testament, devotion" />
-    <link rel="canonical" href="https://chapteraday.io/" />
 
     <meta property="og:title" content="Chapter a Day" />
     <meta property="og:description" content="Daily Bible reading app. One New Testament chapter per day in the NKJV with progress tracking and community comments." />
-    <meta property="og:url" content="https://chapteraday.io/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://chapteraday.io/og-image.png" />
 
@@ -32,9 +34,20 @@
       "applicationCategory": "LifestyleApplication"
     }
     </script>
+    <!--# endblock -->
+    <!--# include virtual="/__ssr/head$request_uri" stub="default_head" -->
+    <!-- The home page's own URL. No include uses this block, so with SSI on (chapter
+         pages) nginx leaves it out: a chapter page must never claim to be the home
+         page, even when its include fails. -->
+    <!--# block name="home_page_url" -->
+    <link rel="canonical" href="https://chapteraday.io/" />
+    <meta property="og:url" content="https://chapteraday.io/" />
+    <!--# endblock -->
   </head>
   <body>
-    <div id="root"></div>
+    <!-- On chapter pages nginx puts the chapter's text and comments here, so search
+         engines can read them; React replaces it with the same chapter. -->
+    <div id="root"><!--# include virtual="/__ssr/body$request_uri" --></div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- API.Bible fair-use reporting (FUMS), required to show the NKJV.
          The stub queues calls; the script replays window.fumsData when it loads,

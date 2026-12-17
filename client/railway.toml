@@ -3,6 +3,6 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-startCommand = "nginx -g 'daemon off;'"
+startCommand = "/nginx-start.sh"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10

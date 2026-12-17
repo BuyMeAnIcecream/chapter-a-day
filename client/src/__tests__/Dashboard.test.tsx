@@ -8,6 +8,7 @@ import * as api from '../api';
 // Mock the API module
 vi.mock('../api', () => ({
   fetchToday: vi.fn(),
+  fetchChapter: vi.fn(),
   fetchProgress: vi.fn(),
   fetchVersion: vi.fn(),
   createComment: vi.fn(),
@@ -48,6 +49,7 @@ describe('Dashboard Comments', () => {
 
   afterEach(() => {
     delete window.fums;
+    localStorage.clear();
   });
 
   beforeEach(() => {
@@ -414,5 +416,124 @@ describe('Dashboard Comments', () => {
       expect(screen.getByText('Chapter content here')).toBeInTheDocument();
     });
     expect(screen.queryByRole('link', { name: 'API.Bible' })).not.toBeInTheDocument();
+  });
+  it('switches between the NKJV and the KJV and remembers the choice', async () => {
+    const user = userEvent.setup();
+    (api.fetchToday as Mock).mockImplementation(async (_token: string | null, translation: string) => ({
+      ...mockTodayData,
+      chapter: { ...mockTodayData.chapter, translation, content: `${translation} text` },
+    }));
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => expect(screen.getByText('NKJV text')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'NKJV' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'KJV' }));
+
+    await waitFor(() => expect(screen.getByText('KJV text')).toBeInTheDocument());
+    expect(api.fetchToday).toHaveBeenLastCalledWith(null, 'KJV');
+    expect(screen.getByRole('button', { name: 'KJV' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('chapter_a_day_translation')).toBe('KJV');
+    // Only the text changes: comments aren't reloaded
+    expect(api.fetchComments).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the NKJV was asked for but the KJV came back', async () => {
+    (api.fetchToday as Mock).mockResolvedValue({
+      ...mockTodayData,
+      chapter: { ...mockTodayData.chapter, translation: 'KJV' },
+    });
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => expect(screen.getByText(/The NKJV can't be loaded right now/)).toBeInTheDocument());
+  });
+
+  it("links today's chapter to its own page", async () => {
+    (api.fetchToday as Mock).mockResolvedValue({
+      ...mockTodayData,
+      chapter: { ...mockTodayData.chapter, path: '/matthew/1' },
+    });
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Matthew 1' })).toHaveAttribute('href', '/matthew/1'));
+  });
+
+  it("shows a chapter's own page with links to its neighbours", async () => {
+    (api.fetchChapter as Mock).mockResolvedValue({
+      chapter: { id: 'chapter-200', book: '1 Corinthians', chapterNumber: 13, path: '/1-corinthians/13', content: 'Love suffers long', translation: 'NKJV' },
+      previous: { book: '1 Corinthians', chapterNumber: 12, path: '/1-corinthians/12' },
+      next: { book: '1 Corinthians', chapterNumber: 14, path: '/1-corinthians/14' },
+    });
+
+    render(
+      <Dashboard
+        token={mockToken}
+        username={mockUsername}
+        onLogout={mockOnLogout}
+        onAuthSuccess={mockOnAuthSuccess}
+        chapterRef={{ book: '1-corinthians', chapterNumber: 13 }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('Love suffers long')).toBeInTheDocument());
+    expect(api.fetchChapter).toHaveBeenCalledWith({ book: '1-corinthians', chapterNumber: 13 }, 'NKJV');
+    expect(api.fetchToday).not.toHaveBeenCalled();
+    expect(api.fetchComments).toHaveBeenCalledWith('chapter-200', mockToken);
+    expect(screen.getByRole('link', { name: '← 1 Corinthians 12' })).toHaveAttribute('href', '/1-corinthians/12');
+    expect(screen.getByRole('link', { name: '1 Corinthians 14 →' })).toHaveAttribute('href', '/1-corinthians/14');
+    expect(screen.getByRole('link', { name: "Today's chapter" })).toHaveAttribute('href', '/');
+    // Not today's chapter: no reading progress
+    expect(screen.queryByText(/Chapter 1 of 260/)).not.toBeInTheDocument();
+    expect(document.title).toBe('1 Corinthians 13 – Read & Discuss | Chapter a Day');
+  });
+  it("opens a notification's comment on its own chapter page when it isn't on this one", async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
+    (api.fetchNotifications as Mock).mockResolvedValue({
+      notifications: [
+        {
+          id: 'n-1',
+          commentId: 'reply-9',
+          parentCommentId: 'c-1',
+          read: true,
+          createdAt: new Date().toISOString(),
+          comment: { id: 'reply-9', content: 'Amen', user: { username: 'friend' }, chapter: { book: '1 Corinthians', chapterNumber: 13 } },
+          parentComment: { id: 'c-1', content: 'Love' },
+        },
+      ],
+      unreadCount: 0,
+    });
+
+    try {
+      render(<Dashboard token={mockToken} username={mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByText('Chapter content here')).toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'Notifications' }));
+      await user.click(await screen.findByText(/"Amen"/));
+
+      expect(assign).toHaveBeenCalledWith('/1-corinthians/13#comment-reply-9');
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    }
+  });
+
+  it('says so when switching translation fails, and keeps the text', async () => {
+    const user = userEvent.setup();
+    (api.fetchToday as Mock)
+      .mockResolvedValueOnce({ ...mockTodayData, chapter: { ...mockTodayData.chapter, translation: 'NKJV', content: 'NKJV text' } })
+      .mockRejectedValueOnce(new Error('Network down'));
+
+    render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+    await waitFor(() => expect(screen.getByText('NKJV text')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'KJV' }));
+
+    await waitFor(() => expect(screen.getByText("Couldn't load the KJV. Please try again.")).toBeInTheDocument());
+    expect(screen.getByText('NKJV text')).toBeInTheDocument();
   });
 });

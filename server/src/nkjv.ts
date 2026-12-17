@@ -1,20 +1,31 @@
 /**
  * NKJV chapter text from API.Bible (https://api.bible).
  *
- * The NKJV is copyrighted, so it isn't stored in our database. It's fetched from
- * API.Bible under their free Starter plan, which allows the NKJV only for
- * non-commercial apps with up to 5,000 monthly users. Their terms also require:
+ * It's fetched from API.Bible under their free Starter plan: 5,000 API calls a
+ * month, and the NKJV only for non-commercial apps with up to 5,000 monthly users.
+ * Their terms also require:
  *   - the API key stays on the server (never in the browser)
- *   - cached text is refreshed at least every 30 days (we refresh daily)
+ *   - stored text is refreshed at least every 30 days, and deleted on request
+ *     (it lives in the NkjvChapter table: empty it to remove it)
  *   - web pages report views with FUMS, using the fumsToken we pass to the client
  *   - the copyright notice and a link to api.bible are shown with the text
+ *
+ * Every chapter has its own page (/john/3), so search engines read all 260 of
+ * them. Each chapter is kept in the database for 28 days, which makes that about
+ * 260 API calls a month however much traffic the site gets.
  *
  * Set API_BIBLE_KEY to turn it on. Without it, the app keeps serving the KJV
  * text from the database.
  */
 
+import { prisma } from "./db";
+
 const API_BASE = "https://rest.api.bible/v1";
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Fetch a fresh copy after this long… */
+const REFRESH_AFTER_MS = 28 * DAY_MS;
+/** …and while API.Bible is down, keep serving the stored copy up to the terms' 30-day limit */
+const MAX_AGE_MS = 30 * DAY_MS;
 const REQUEST_TIMEOUT_MS = 8000;
 /**
  * After a failure (outage, bad key, NKJV not enabled), skip API.Bible for a while
@@ -118,7 +129,7 @@ function getBibleId(): Promise<string> {
   return bibleIdPromise;
 }
 
-const cache = new Map<string, { at: number; chapter: Promise<NkjvChapter> }>();
+const inFlight = new Map<string, Promise<NkjvChapter>>();
 let failedUntil = 0;
 
 async function fetchChapter(bookId: string, chapterNumber: number): Promise<NkjvChapter> {
@@ -141,39 +152,66 @@ async function fetchChapter(bookId: string, chapterNumber: number): Promise<Nkjv
   return { content, copyright: (data.copyright ?? "").trim(), fumsToken: meta?.fumsToken ?? null };
 }
 
-/**
- * NKJV text for a chapter, cached for a day so the whole site uses about one
- * API call per day (the Starter plan allows 5,000 a month).
- */
-export function getNkjvChapter(book: string, chapterNumber: number): Promise<NkjvChapter> {
-  const bookId = BOOK_IDS[book];
-  if (!bookId) return Promise.reject(new Error(`No API.Bible book id for "${book}"`));
+const toChapter = (row: { content: string; copyright: string; fumsToken: string | null }): NkjvChapter => ({
+  content: row.content,
+  copyright: row.copyright,
+  fumsToken: row.fumsToken,
+});
 
-  const key = `${bookId}.${chapterNumber}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.chapter;
+/**
+ * NKJV text for a chapter: from the database when it's under 28 days old,
+ * otherwise from API.Bible (then stored for the next 28 days).
+ */
+export async function getNkjvChapter(book: string, chapterNumber: number): Promise<NkjvChapter> {
+  const bookId = BOOK_IDS[book];
+  if (!bookId) throw new Error(`No API.Bible book id for "${book}"`);
+
+  const id = `${bookId}.${chapterNumber}`;
+  const stored = await prisma.nkjvChapter.findUnique({ where: { id } });
+  const age = stored ? Date.now() - stored.fetchedAt.getTime() : Infinity;
+  if (stored && age < REFRESH_AFTER_MS) return toChapter(stored);
+  const usableStored = stored && age < MAX_AGE_MS ? toChapter(stored) : null;
 
   if (Date.now() < failedUntil) {
-    return Promise.reject(new Error("API.Bible failed recently; skipping it for a few minutes"));
+    if (usableStored) return usableStored;
+    throw new Error("API.Bible failed recently; skipping it for a few minutes");
   }
 
-  const chapter = fetchChapter(bookId, chapterNumber);
-  cache.set(key, { at: Date.now(), chapter });
-  chapter.catch(() => {
-    cache.delete(key); // don't cache failures…
-    failedUntil = Date.now() + RETRY_AFTER_FAILURE_MS; // …but don't retry on every request either
-  });
-
-  // Only today's chapter (and maybe yesterday's) is ever needed
-  for (const [k, v] of cache) {
-    if (Date.now() - v.at >= CACHE_TTL_MS) cache.delete(k);
+  // Many pages can ask for the same chapter at once: fetch it once
+  let pending = inFlight.get(id);
+  if (!pending) {
+    pending = fetchChapter(bookId, chapterNumber)
+      .then(async (chapter) => {
+        const fetchedAt = new Date();
+        await prisma.nkjvChapter.upsert({
+          where: { id },
+          create: { id, ...chapter, fetchedAt },
+          update: { ...chapter, fetchedAt },
+        });
+        return chapter;
+      })
+      .catch((error) => {
+        failedUntil = Date.now() + RETRY_AFTER_FAILURE_MS; // don't retry on every request
+        throw error;
+      })
+      .finally(() => inFlight.delete(id));
+    inFlight.set(id, pending);
   }
-  return chapter;
+
+  try {
+    return await pending;
+  } catch (error) {
+    if (usableStored) {
+      console.error(`NKJV refresh for ${id} failed, serving the stored copy:`, error);
+      return usableStored;
+    }
+    throw error;
+  }
 }
 
 /** For tests */
 export function resetNkjvCache() {
-  cache.clear();
+  inFlight.clear();
   bibleIdPromise = null;
   failedUntil = 0;
 }
