@@ -153,13 +153,41 @@ describe('chapter pages', () => {
 });
 
 describe('describeChapter', () => {
-  it('keeps the description near 155 characters and cuts on a word', () => {
-    const content = Array.from({ length: 30 }, (_, i) => `${i + 1} And the word was with God`).join('\n');
-    const description = describeChapter('John 1', { content, translation: 'NKJV', copyright: null, fumsToken: null });
+  const longText = (verse: string) =>
+    Array.from({ length: 30 }, (_, i) => `${i + 1} ${verse}`).join('\n');
+
+  it('cuts the excerpt on a word and ends with the call to read', () => {
+    const description = describeChapter('John 1', {
+      content: longText('And the word was with God'),
+      translation: 'NKJV',
+      copyright: null,
+      fumsToken: null,
+    });
 
     expect(description.startsWith('John 1 (NKJV): And the word was with God And')).toBe(true);
-    expect(description).toMatch(/God…|with…|And…|word…|was…|the…/);
-    expect(description.endsWith('Read the chapter and join the discussion.')).toBe(true);
+    expect(description).toMatch(/(God|with|And|word|was|the)… Read and discuss\.$/);
     expect(description).not.toMatch(/\d+ And/);
+  });
+
+  it('stays within 155 characters for the longest titles and unbroken text', () => {
+    for (const verse of ['And the word was with God', 'x'.repeat(400)]) {
+      const description = describeChapter('1 Thessalonians 5', {
+        content: longText(verse),
+        translation: 'NKJV',
+        copyright: null,
+        fumsToken: null,
+      });
+      expect(description.length).toBeLessThanOrEqual(155);
+    }
+  });
+
+  it('keeps a short chapter whole', () => {
+    const description = describeChapter('Jude 1', {
+      content: '1 Jude, a bondservant of Jesus Christ',
+      translation: 'KJV',
+      copyright: null,
+      fumsToken: null,
+    });
+    expect(description).toBe('Jude 1 (KJV): Jude, a bondservant of Jesus Christ Read and discuss.');
   });
 });

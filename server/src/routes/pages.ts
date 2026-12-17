@@ -43,6 +43,9 @@ export const escapeHtml = (text: string): string =>
 const scriptJson = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
 
 /** "1 In the beginning… 2 …" -> about 155 characters of the opening verses, without verse numbers */
+const DESCRIPTION_MAX = 155;
+const DESCRIPTION_END = " Read and discuss.";
+
 export function describeChapter(title: string, text: ChapterText): string {
   const opening = text.content
     .split("\n")
@@ -50,10 +53,14 @@ export function describeChapter(title: string, text: ChapterText): string {
     .join(" ")
     .trim();
   const prefix = `${title} (${text.translation}): `;
-  const room = 155 - prefix.length;
+  // Bing flags descriptions over 160 characters and Google cuts them near there,
+  // so the whole description, ending included, stays within DESCRIPTION_MAX
+  const room = DESCRIPTION_MAX - prefix.length - DESCRIPTION_END.length;
   const excerpt =
-    opening.length <= room ? opening : `${opening.slice(0, room).replace(/\s+\S*$/, "")}…`;
-  return `${prefix}${excerpt} Read the chapter and join the discussion.`;
+    opening.length <= room
+      ? opening
+      : `${opening.slice(0, room - 1).replace(/\s+\S*$/, "")}…`;
+  return `${prefix}${excerpt}${DESCRIPTION_END}`;
 }
 
 const sendHtml = (res: express.Response, html: string) =>
