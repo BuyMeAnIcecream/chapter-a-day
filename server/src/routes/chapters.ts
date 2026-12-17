@@ -2,7 +2,13 @@ import express from "express";
 import { PrismaClient } from "@prisma/client";
 import { optionalAuthMiddleware, authMiddleware, type AuthRequest } from "../middleware/auth";
 import { getDateKey, getStartOfDayPacific, getDaysSinceStart, getTodayChapterIndex } from "../utils";
-import { getNkjvChapter, isNkjvEnabled } from "../nkjv";
+import {
+  chapterPath,
+  findChapterBySlug,
+  getChapterText,
+  getNeighbours,
+  parseTranslation,
+} from "../chapters";
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -54,25 +60,11 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
     return res.status(404).json({ error: "Chapter not found" });
   }
 
-  // The website asks for the NKJV (?translation=nkjv) and shows the copyright
-  // notice and FUMS tracking API.Bible requires. Other clients (the iOS app)
-  // don't show those yet, so they keep getting the KJV from the database.
-  // The KJV is also the fallback when API.Bible isn't configured or reachable.
-  const wantsNkjv = String(req.query.translation ?? "").toLowerCase() === "nkjv";
-  let text = {
-    content: chapter.content,
-    translation: "KJV",
-    copyright: null as string | null,
-    fumsToken: null as string | null,
-  };
-  if (wantsNkjv && isNkjvEnabled()) {
-    try {
-      const nkjv = await getNkjvChapter(chapter.book, chapter.chapterNumber);
-      text = { translation: "NKJV", ...nkjv };
-    } catch (error) {
-      console.error("NKJV fetch failed, serving KJV:", error);
-    }
-  }
+  // The website asks for a translation (?translation=nkjv or kjv) and shows the
+  // copyright notice and FUMS tracking API.Bible requires for the NKJV. Other
+  // clients (the iOS app) don't show those yet, so without the parameter they
+  // keep getting the KJV from the database.
+  const text = await getChapterText(chapter, req.query.translation ? parseTranslation(req.query.translation) : "KJV");
 
   return res.json({
     date: todayKey,
@@ -84,8 +76,36 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
       id: chapter.id,
       book: chapter.book,
       chapterNumber: chapter.chapterNumber,
+      path: chapterPath(chapter),
       ...text,
     },
+  });
+});
+
+/**
+ * Any chapter by its page URL, e.g. /api/books/1-corinthians/chapters/13 for
+ * /1-corinthians/13. The NKJV unless ?translation=kjv. Doesn't touch reading progress.
+ */
+router.get("/books/:book/chapters/:chapterNumber", async (req, res) => {
+  const chapter = await findChapterBySlug(String(req.params.book), String(req.params.chapterNumber));
+  if (!chapter) {
+    return res.status(404).json({ error: "Chapter not found" });
+  }
+
+  const [text, neighbours] = await Promise.all([
+    getChapterText(chapter, parseTranslation(req.query.translation)),
+    getNeighbours(chapter),
+  ]);
+
+  return res.json({
+    chapter: {
+      id: chapter.id,
+      book: chapter.book,
+      chapterNumber: chapter.chapterNumber,
+      path: chapterPath(chapter),
+      ...text,
+    },
+    ...neighbours,
   });
 });
 

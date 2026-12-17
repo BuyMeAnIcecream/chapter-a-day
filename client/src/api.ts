@@ -1,4 +1,12 @@
-import type { AuthResponse, TodayResponse, Comment, Notification } from "./types";
+import type {
+  AuthResponse,
+  ChapterRef,
+  ChapterResponse,
+  TodayResponse,
+  Comment,
+  Notification,
+  Translation,
+} from "./types";
 export type { AuthResponse, TodayResponse, Comment, Notification } from "./types";
 
 const getApiBase = (): string => {
@@ -67,16 +75,31 @@ export const fetchMe = async (token: string): Promise<{ user: { id: string; user
   return handleResponse<{ user: { id: string; username: string; createdAt: string } }>(response);
 };
 
-export const fetchToday = async (token?: string | null) => {
+export const fetchToday = async (
+  token?: string | null,
+  translation: Translation = "NKJV"
+) => {
   const headers: HeadersInit = {};
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
   // The site shows the NKJV notice API.Bible requires, so it can ask for the NKJV
-  const response = await fetch(`${getApiBase()}/api/today?translation=nkjv`, {
-    headers
-  });
+  const response = await fetch(
+    `${getApiBase()}/api/today?translation=${translation.toLowerCase()}`,
+    { headers }
+  );
   return handleResponse<TodayResponse>(response);
+};
+
+/** Any chapter, by its page URL. Doesn't change reading progress. */
+export const fetchChapter = async (
+  ref: ChapterRef,
+  translation: Translation = "NKJV"
+) => {
+  const response = await fetch(
+    `${getApiBase()}/api/books/${encodeURIComponent(ref.book)}/chapters/${ref.chapterNumber}?translation=${translation.toLowerCase()}`
+  );
+  return handleResponse<ChapterResponse>(response);
 };
 
 export const fetchProgress = async (token: string) => {
