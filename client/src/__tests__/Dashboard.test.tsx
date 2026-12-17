@@ -440,6 +440,28 @@ describe('Dashboard Comments', () => {
     expect(api.fetchComments).toHaveBeenCalledTimes(1);
   });
 
+  it("saves the translation a ?translation= link chose when it's clicked", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('chapter_a_day_translation', 'NKJV');
+    window.history.pushState({}, '', '/?translation=kjv');
+    (api.fetchToday as Mock).mockImplementation(async (_token: string | null, translation: string) => ({
+      ...mockTodayData,
+      chapter: { ...mockTodayData.chapter, translation, content: `${translation} text` },
+    }));
+
+    try {
+      render(<Dashboard token={null} username={null} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />);
+      await waitFor(() => expect(screen.getByText('KJV text')).toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'KJV' }));
+
+      expect(localStorage.getItem('chapter_a_day_translation')).toBe('KJV');
+      expect(api.fetchToday).toHaveBeenCalledTimes(1);
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('says so when the NKJV was asked for but the KJV came back', async () => {
     (api.fetchToday as Mock).mockResolvedValue({
       ...mockTodayData,
@@ -636,6 +658,11 @@ describe('Dashboard Comments', () => {
         expect(window.gtag).toHaveBeenNthCalledWith(1, 'event', 'chapter_link_click', { link_type: 'previous', destination: '/1-corinthians/12' });
         expect(window.gtag).toHaveBeenNthCalledWith(2, 'event', 'chapter_link_click', { link_type: 'next', destination: '/1-corinthians/14' });
         expect(window.gtag).toHaveBeenNthCalledWith(3, 'event', 'chapter_link_click', { link_type: 'today', destination: '/' });
+
+        // A middle click opens the link in a new tab: still counted
+        await user.pointer({ keys: '[MouseMiddle]', target: screen.getByRole('link', { name: '1 Corinthians 14 →' }) });
+        expect(window.gtag).toHaveBeenNthCalledWith(4, 'event', 'chapter_link_click', { link_type: 'next', destination: '/1-corinthians/14' });
+        expect(window.gtag).toHaveBeenCalledTimes(4);
         unmount();
 
         (api.fetchToday as Mock).mockResolvedValue({

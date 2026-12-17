@@ -18,9 +18,17 @@ const initialTranslation = (): Translation => {
   return choice?.toUpperCase() === "KJV" ? "KJV" : "NKJV";
 };
 
-/** onClick for a chapter link: reports which link it was and where it goes */
-const trackLink = (linkType: ChapterLinkType) => (event: MouseEvent<HTMLAnchorElement>) =>
-  trackChapterLinkClick(linkType, event.currentTarget.getAttribute("href") ?? "");
+/**
+ * Click handlers for a chapter link, reporting which link it was and where it goes.
+ * onAuxClick catches a middle click, which opens the link in a new tab.
+ */
+const trackLink = (linkType: ChapterLinkType) => {
+  const report = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.type === "auxclick" && event.button !== 1) return;
+    trackChapterLinkClick(linkType, event.currentTarget.getAttribute("href") ?? "");
+  };
+  return { onClick: report, onAuxClick: report };
+};
 
 type Props = {
   token: string | null;
@@ -42,8 +50,9 @@ export const Dashboard = ({
   const [translation, setTranslation] = useState<Translation>(initialTranslation);
 
   const chooseTranslation = (choice: Translation) => {
-    if (choice === translation) return;
+    // Saved even when it's already showing, e.g. to keep a ?translation=kjv link's choice
     localStorage.setItem(TRANSLATION_KEY, choice);
+    if (choice === translation) return;
     setTranslation(choice);
     trackEvent("select_translation", { translation: choice });
   };
@@ -195,7 +204,7 @@ export const Dashboard = ({
                 <a
                   href={today.chapter.path}
                   className="chapter-link"
-                  onClick={trackLink("chapter_title")}
+                  {...trackLink("chapter_title")}
                 >
                   {today.chapter.book} {today.chapter.chapterNumber}
                 </a>
@@ -245,19 +254,19 @@ export const Dashboard = ({
               <a
                 href={today.previous.path}
                 rel="prev"
-                onClick={trackLink("previous")}
+                {...trackLink("previous")}
               >
                 ← {today.previous.book} {today.previous.chapterNumber}
               </a>
             )}
-            <a href="/" onClick={trackLink("today")}>
+            <a href="/" {...trackLink("today")}>
               Today's chapter
             </a>
             {today.next && (
               <a
                 href={today.next.path}
                 rel="next"
-                onClick={trackLink("next")}
+                {...trackLink("next")}
               >
                 {today.next.book} {today.next.chapterNumber} →
               </a>

@@ -20,6 +20,8 @@ export default defineConfig({
     react(),
     {
       name: 'inject-ga',
+      // Production builds only: `npm run dev` must not report to the live GA property
+      apply: 'build',
       transformIndexHtml(html) {
         return html.replace('</head>', `${gaScript}</head>`)
       },

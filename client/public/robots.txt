@@ -4,8 +4,9 @@ Allow: /
 
 # AI training crawlers: blocked. They copy the text into model training and
 # send no readers back, and the NKJV shown here is Thomas Nelson's copyright
-# under API.Bible's licence. Google-Extended is only a training opt-out token:
-# it has no effect on Googlebot or on Google Search.
+# under API.Bible's licence. Google-Extended is a control token, not a crawler:
+# it has no effect on Googlebot, Google Search or AI Overviews, but it also
+# keeps these pages out of Gemini's grounded answers.
 User-agent: GPTBot
 User-agent: Google-Extended
 User-agent: ClaudeBot
