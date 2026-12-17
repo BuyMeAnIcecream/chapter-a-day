@@ -42,10 +42,20 @@ export const escapeHtml = (text: string): string =>
 /** JSON for a <script> tag: "<" escaped so text can't close the tag */
 const scriptJson = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
 
-/** "1 In the beginning… 2 …" -> about 155 characters of the opening verses, without verse numbers */
+// Bing flags descriptions over 160 characters and Google cuts them near there,
+// so the whole description, ending included, stays within DESCRIPTION_MAX
 const DESCRIPTION_MAX = 155;
 const DESCRIPTION_END = " Read and discuss.";
 
+/** Ends a whole excerpt as a sentence, so it doesn't run into DESCRIPTION_END */
+const endSentence = (text: string): string =>
+  /[.!?…"'”’)]$/.test(text) ? text : `${text.replace(/[,;:]$/, "")}.`;
+
+/**
+ * "John 3 (NKJV): There was a man of the Pharisees… Read and discuss.": the
+ * opening verses without verse numbers, cut on a word, within DESCRIPTION_MAX
+ * characters in all
+ */
 export function describeChapter(title: string, text: ChapterText): string {
   const opening = text.content
     .split("\n")
@@ -53,14 +63,14 @@ export function describeChapter(title: string, text: ChapterText): string {
     .join(" ")
     .trim();
   const prefix = `${title} (${text.translation}): `;
-  // Bing flags descriptions over 160 characters and Google cuts them near there,
-  // so the whole description, ending included, stays within DESCRIPTION_MAX
-  const room = DESCRIPTION_MAX - prefix.length - DESCRIPTION_END.length;
-  const excerpt =
-    opening.length <= room
-      ? opening
-      : `${opening.slice(0, room - 1).replace(/\s+\S*$/, "")}…`;
-  return `${prefix}${excerpt}${DESCRIPTION_END}`;
+  // One character is kept for the closing "." or "…"
+  const room = DESCRIPTION_MAX - prefix.length - DESCRIPTION_END.length - 1;
+  if (opening.length <= room) return `${prefix}${endSentence(opening)}${DESCRIPTION_END}`;
+
+  const cut = opening.slice(0, room);
+  // Drop the last word only when the cut went through it
+  const words = /\s/.test(opening[room]) ? cut : cut.replace(/\s+\S*$/, "");
+  return `${prefix}${words.replace(/[\s,;:]+$/, "")}…${DESCRIPTION_END}`;
 }
 
 const sendHtml = (res: express.Response, html: string) =>

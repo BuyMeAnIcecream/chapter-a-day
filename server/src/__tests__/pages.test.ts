@@ -188,6 +188,21 @@ describe('describeChapter', () => {
       copyright: null,
       fumsToken: null,
     });
-    expect(description).toBe('Jude 1 (KJV): Jude, a bondservant of Jesus Christ Read and discuss.');
+    expect(description).toBe('Jude 1 (KJV): Jude, a bondservant of Jesus Christ. Read and discuss.');
+  });
+
+  // 'John 1 (NKJV): ' leaves 121 characters for the excerpt
+  const describe121 = (content: string) =>
+    describeChapter('John 1', { content, translation: 'NKJV', copyright: null, fumsToken: null });
+
+  it('keeps a whole last word when the cut falls right after it', () => {
+    const opening = `${'a'.repeat(115)} night`;
+    expect(opening).toHaveLength(121);
+    expect(describe121(`1 ${opening} and more words`)).toBe(`John 1 (NKJV): ${opening}… Read and discuss.`);
+  });
+
+  it('puts no ellipsis straight after a comma or colon', () => {
+    const description = describe121(`1 ${'a'.repeat(110)} Jews: thereupon more`);
+    expect(description).toBe(`John 1 (NKJV): ${'a'.repeat(110)} Jews… Read and discuss.`);
   });
 });
