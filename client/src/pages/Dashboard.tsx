@@ -277,7 +277,9 @@ export const Dashboard = ({
             <a href="/" {...trackLink("today")}>
               Today's chapter
             </a>
-            <a href="/books">Browse all books</a>
+            <a href="/books" {...trackLink("books")}>
+              Browse all books
+            </a>
             {today.next && (
               <a
                 href={today.next.path}
@@ -291,7 +293,9 @@ export const Dashboard = ({
         )}
         {!chapterRef && (
           <nav className="chapter-nav" aria-label="More">
-            <a href="/books">Browse all books</a>
+            <a href="/books" {...trackLink("books")}>
+              Browse all books
+            </a>
           </nav>
         )}
 
