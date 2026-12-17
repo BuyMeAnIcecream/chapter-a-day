@@ -35,11 +35,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: >
-      sh -c "
-        npx prisma migrate deploy &&
-        node dist/index.js
-      "
     networks:
       - chapter-a-day-network
     restart: unless-stopped
