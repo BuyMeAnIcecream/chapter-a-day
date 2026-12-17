@@ -4,16 +4,41 @@ import { CommentSection } from "../components/CommentSection";
 import { InfoButton } from "../components/InfoButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { LoginModal } from "../components/LoginModal";
+import type { ChapterRef, Translation } from "../types";
+
+const TRANSLATION_KEY = "chapter_a_day_translation";
+const TRANSLATIONS: Translation[] = ["NKJV", "KJV"];
+
+/** ?translation=kjv in the URL, else the reader's last choice, else the NKJV */
+const initialTranslation = (): Translation => {
+  const fromUrl = new URLSearchParams(window.location.search).get("translation");
+  const choice = fromUrl ?? localStorage.getItem(TRANSLATION_KEY);
+  return choice?.toUpperCase() === "KJV" ? "KJV" : "NKJV";
+};
 
 type Props = {
   token: string | null;
   username: string | null;
   onLogout: () => void;
   onAuthSuccess: (token: string, username: string) => void;
+  /** Set on a chapter's own page (/john/3); otherwise today's chapter is shown */
+  chapterRef?: ChapterRef | null;
 };
 
-export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) => {
+export const Dashboard = ({
+  token,
+  username,
+  onLogout,
+  onAuthSuccess,
+  chapterRef = null,
+}: Props) => {
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [translation, setTranslation] = useState<Translation>(initialTranslation);
+
+  const chooseTranslation = (choice: Translation) => {
+    localStorage.setItem(TRANSLATION_KEY, choice);
+    setTranslation(choice);
+  };
 
   const {
     today,
@@ -26,13 +51,21 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
     loading,
     error,
     loadComments,
-  } = useDashboardData(token);
+  } = useDashboardData(token, chapterRef, translation);
 
   // API.Bible requires every NKJV view to be reported to its fair-use system
   const fumsToken = today?.chapter.fumsToken;
   useEffect(() => {
     if (fumsToken) window.fums?.("trackView", fumsToken);
   }, [fumsToken]);
+
+  // Chapter pages arrive with this title from the server; keep it once React takes over
+  const chapterTitle = chapterRef && today
+    ? `${today.chapter.book} ${today.chapter.chapterNumber}`
+    : null;
+  useEffect(() => {
+    if (chapterTitle) document.title = `${chapterTitle} – Read & Discuss | Chapter a Day`;
+  }, [chapterTitle]);
 
   const handleLoginPrompt = () => {
     setShowLoginModal(true);
@@ -60,6 +93,11 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
       <div className="panel">
         <h2>Something went wrong</h2>
         <p className="error">{error}</p>
+        {chapterRef && (
+          <p style={{ marginTop: "1rem" }}>
+            <a href="/">Read today's chapter</a>
+          </p>
+        )}
         <p style={{ marginTop: "1rem", fontSize: "0.875rem", color: "#666" }}>
           Please check your connection and try refreshing the page.
         </p>
@@ -118,10 +156,38 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
         </div>
 
         <div className="card">
-          <h2>
-            {today.chapter.book} {today.chapter.chapterNumber}
-          </h2>
-          <p className="muted">Date: {today.date}</p>
+          <div className="chapter-heading">
+            <h2>
+              {/* Today's chapter links to its own page, for sharing */}
+              {!chapterRef && today.chapter.path ? (
+                <a href={today.chapter.path} className="chapter-link">
+                  {today.chapter.book} {today.chapter.chapterNumber}
+                </a>
+              ) : (
+                <>
+                  {today.chapter.book} {today.chapter.chapterNumber}
+                </>
+              )}
+            </h2>
+            <div className="translation-switch" role="group" aria-label="Translation">
+              {TRANSLATIONS.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={translation === choice}
+                  onClick={() => chooseTranslation(choice)}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          </div>
+          {today.date && <p className="muted">Date: {today.date}</p>}
+          {translation === "NKJV" && today.chapter.translation === "KJV" && (
+            <p className="muted">
+              The NKJV can't be loaded right now, so this is the KJV.
+            </p>
+          )}
           <p className="content">{today.chapter.content}</p>
           {today.chapter.translation === "NKJV" && (
             <p className="muted attribution">
@@ -136,7 +202,23 @@ export const Dashboard = ({ token, username, onLogout, onAuthSuccess }: Props) =
           )}
         </div>
 
-        {token && (
+        {chapterRef && (
+          <nav className="chapter-nav" aria-label="Chapters">
+            {today.previous && (
+              <a href={today.previous.path} rel="prev">
+                ← {today.previous.book} {today.previous.chapterNumber}
+              </a>
+            )}
+            <a href="/">Today's chapter</a>
+            {today.next && (
+              <a href={today.next.path} rel="next">
+                {today.next.book} {today.next.chapterNumber} →
+              </a>
+            )}
+          </nav>
+        )}
+
+        {token && today.progress && (
           <div className="progress">
             <div>
               Chapter {today.progress.currentChapterIndex} of{" "}

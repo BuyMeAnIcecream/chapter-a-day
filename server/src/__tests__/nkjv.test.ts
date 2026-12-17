@@ -131,6 +131,87 @@ describe('GET /api/today with NKJV', () => {
     errorSpy.mockRestore();
   });
 
+  describe('the stored copy', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const storeCopy = (daysOld: number) =>
+      prisma.nkjvChapter.create({
+        data: {
+          id: '1JN.4',
+          content: '1 Stored NKJV text',
+          copyright: 'NKJV © Thomas Nelson',
+          fumsToken: 'stored-token',
+          fetchedAt: new Date(Date.now() - daysOld * DAY),
+        },
+      });
+
+    beforeEach(() => {
+      process.env.API_BIBLE_KEY = 'test-key';
+      process.env.NKJV_BIBLE_ID = 'nkjv-id';
+    });
+
+    it('is served without calling API.Bible while under 28 days old', async () => {
+      await storeCopy(27);
+
+      const res = await request(app).get('/api/today?translation=nkjv');
+
+      expect(res.body.chapter).toMatchObject({ translation: 'NKJV', content: '1 Stored NKJV text', fumsToken: 'stored-token' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('is refreshed from API.Bible after 28 days', async () => {
+      await storeCopy(29);
+      fetchMock.mockResolvedValue(jsonResponse({ data: { content: '[1] Fresh text', copyright: 'c' } }));
+
+      const res = await request(app).get('/api/today?translation=nkjv');
+
+      expect(res.body.chapter.content).toBe('1 Fresh text');
+      const row = await prisma.nkjvChapter.findUnique({ where: { id: '1JN.4' } });
+      expect(row?.content).toBe('1 Fresh text');
+      expect(Date.now() - row!.fetchedAt.getTime()).toBeLessThan(60_000);
+    });
+
+    it('is still served when a refresh fails, up to 30 days old', async () => {
+      await storeCopy(29);
+      fetchMock.mockResolvedValue(jsonResponse({ error: 'down' }, 503));
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await request(app).get('/api/today?translation=nkjv');
+
+      expect(res.body.chapter).toMatchObject({ translation: 'NKJV', content: '1 Stored NKJV text' });
+      errorSpy.mockRestore();
+    });
+
+    it('is never served past 30 days: the KJV is, until API.Bible answers', async () => {
+      await storeCopy(31);
+      fetchMock.mockResolvedValue(jsonResponse({ error: 'down' }, 503));
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await request(app).get('/api/today?translation=nkjv');
+
+      expect(res.body.chapter).toMatchObject({ translation: 'KJV', content: '1 Beloved, believe not every spirit' });
+      errorSpy.mockRestore();
+    });
+  });
+
+  it('fetches a chapter once when many pages ask for it at the same time', async () => {
+    process.env.API_BIBLE_KEY = 'test-key';
+    process.env.NKJV_BIBLE_ID = 'nkjv-id';
+    fetchMock.mockResolvedValue(jsonResponse({ data: { content: '[1] Beloved', copyright: 'c' } }));
+
+    await Promise.all([1, 2, 3].map(() => request(app).get('/api/today?translation=nkjv')));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves the KJV when the website asks for it', async () => {
+    process.env.API_BIBLE_KEY = 'test-key';
+
+    const res = await request(app).get('/api/today?translation=kjv');
+
+    expect(res.body.chapter).toMatchObject({ translation: 'KJV', path: '/1-john/4' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('keeps the NKJV when API.Bible sends no copyright string', async () => {
     process.env.API_BIBLE_KEY = 'test-key';
     process.env.NKJV_BIBLE_ID = 'nkjv-id';

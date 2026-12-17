@@ -28,9 +28,17 @@ WORKDIR /app
 # Copy built files
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy nginx configuration
+# nginx proxies chapter page includes and /sitemap.xml to the API server: at
+# NGINX_API_URL when nginx reaches it at another address than the browser does
+# (docker compose), otherwise at VITE_API_URL
+ARG VITE_API_URL=http://localhost:4000
+ARG NGINX_API_URL
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-start.sh /nginx-start.sh
+RUN api="${NGINX_API_URL:-$VITE_API_URL}" && api="${api%/}" \
+    && sed -i "s|__API_URL__|${api}|" /etc/nginx/conf.d/default.conf \
+    && chmod +x /nginx-start.sh
 
 EXPOSE 80
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["/nginx-start.sh"]

@@ -65,3 +65,15 @@ model Notification {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   comment         Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
 }
+
+/// NKJV chapter text from API.Bible, kept so the whole site needs about one API
+/// call per chapter a month. API.Bible's terms require refreshing it at least
+/// every 30 days, and deleting it on request: empty this table to remove it.
+model NkjvChapter {
+  /// API.Bible chapter id, e.g. "JHN.3"
+  id        String   @id
+  content   String
+  copyright String
+  fumsToken String?
+  fetchedAt DateTime
+}

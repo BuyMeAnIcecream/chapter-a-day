@@ -27,6 +27,7 @@ beforeEach(async () => {
   await prisma.progress.deleteMany();
   await prisma.user.deleteMany();
   await prisma.chapter.deleteMany();
+  await prisma.nkjvChapter.deleteMany();
 });
 
 // Clean up after all tests

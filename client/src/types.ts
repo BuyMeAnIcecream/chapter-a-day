@@ -10,6 +10,8 @@ export type TodayResponse = {
     id: string;
     book: string;
     chapterNumber: number;
+    /** The chapter's own page, e.g. "/1-corinthians/13" */
+    path?: string;
     content: string;
     /** "NKJV" (from API.Bible) or "KJV" (from our database) */
     translation?: string;
@@ -18,6 +20,29 @@ export type TodayResponse = {
     /** API.Bible fair-use token, reported with fums("trackView", …) */
     fumsToken?: string | null;
   };
+};
+
+/** Which translation the reader picked. The server falls back to the KJV when the NKJV can't load. */
+export type Translation = "NKJV" | "KJV";
+
+/** A chapter page URL: /1-corinthians/13 is { book: "1-corinthians", chapterNumber: 13 } */
+export type ChapterRef = { book: string; chapterNumber: number };
+
+export type ChapterLink = { book: string; chapterNumber: number; path: string };
+
+export type ChapterResponse = {
+  chapter: TodayResponse["chapter"];
+  previous: ChapterLink | null;
+  next: ChapterLink | null;
+};
+
+/** What the dashboard shows: today's chapter (with date and progress) or any chapter's page (with neighbours) */
+export type ChapterView = {
+  chapter: TodayResponse["chapter"];
+  date?: string;
+  progress?: TodayResponse["progress"];
+  previous?: ChapterLink | null;
+  next?: ChapterLink | null;
 };
 
 export type Comment = {

@@ -1,15 +1,24 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import {
   fetchToday,
+  fetchChapter,
   fetchProgress,
   fetchComments,
   fetchVersion,
   type Comment,
 } from "../api";
-import type { TodayResponse } from "../types";
+import type { ChapterRef, ChapterView, Translation } from "../types";
 
-export function useDashboardData(token: string | null) {
-  const [today, setToday] = useState<TodayResponse | null>(null);
+/**
+ * Today's chapter, or the chapter at `chapterRef` (a chapter page like /john/3),
+ * in the reader's translation. Switching translation swaps the text in place.
+ */
+export function useDashboardData(
+  token: string | null,
+  chapterRef: ChapterRef | null = null,
+  translation: Translation = "NKJV"
+) {
+  const [today, setToday] = useState<ChapterView | null>(null);
   const [lastDate, setLastDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,6 +26,8 @@ export function useDashboardData(token: string | null) {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
+  /** What was last loaded, so a translation switch doesn't reload everything */
+  const loadedKey = useRef<string | null>(null);
 
   const loadComments = useCallback(
     async (chapterId: string) => {
@@ -36,22 +47,42 @@ export function useDashboardData(token: string | null) {
     [token]
   );
 
+  const refBook = chapterRef?.book ?? null;
+  const refNumber = chapterRef?.chapterNumber ?? null;
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
+    const key = `${token ?? ""}|${refBook ?? "today"}|${refNumber ?? ""}`;
+    const onlyTranslationChanged = loadedKey.current === key;
+    if (!onlyTranslationChanged) {
+      setLoading(true);
+      setError(null);
+    }
+
+    const loadChapter = async (): Promise<ChapterView> =>
+      refBook && refNumber
+        ? fetchChapter({ book: refBook, chapterNumber: refNumber }, translation)
+        : fetchToday(token, translation);
+
     const load = async () => {
       try {
-        const [todayData, versionData] = await Promise.all([
-          fetchToday(token),
+        if (onlyTranslationChanged) {
+          const view = await loadChapter();
+          if (active) setToday(view);
+          return;
+        }
+
+        const [view, versionData] = await Promise.all([
+          loadChapter(),
           fetchVersion(),
         ]);
         if (!active) return;
-        setToday(todayData);
+        setToday(view);
         setVersion(versionData.version);
+        loadedKey.current = key;
 
-        if (todayData.chapter.id) {
-          loadComments(todayData.chapter.id);
+        if (view.chapter.id) {
+          loadComments(view.chapter.id);
         }
 
         if (token) {
@@ -72,7 +103,8 @@ export function useDashboardData(token: string | null) {
         console.error("Error loading data:", err);
         if (message.includes("Authorization") && !token) {
           console.log("Auth not required for public viewing");
-        } else {
+        } else if (!onlyTranslationChanged) {
+          // A failed translation switch keeps the text already on screen
           setError(message);
         }
       } finally {
@@ -83,7 +115,7 @@ export function useDashboardData(token: string | null) {
     return () => {
       active = false;
     };
-  }, [token, loadComments]);
+  }, [token, refBook, refNumber, translation, loadComments]);
 
   return {
     today,
