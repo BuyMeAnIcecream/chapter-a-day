@@ -679,3 +679,57 @@ button:disabled {
 .chapter-title {
   font-size: 1.5em;
 }
+
+/* Home › John › John 3 */
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.breadcrumbs li + li::before {
+  content: "›";
+  margin-right: 0.25rem;
+}
+
+.breadcrumbs a {
+  color: #374151;
+}
+
+/* /books and a book's page like /john */
+.book-list,
+.chapter-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+
+.book-list li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.book-list li:last-child {
+  border-bottom: none;
+}
+
+.chapter-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.book-list a,
+.chapter-list a {
+  color: #111827;
+}
+
+.book-list .muted,
+.chapter-list .muted {
+  font-size: 0.8125rem;
+}

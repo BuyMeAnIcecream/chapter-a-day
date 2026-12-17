@@ -5,9 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/lamb_circle.svg" />
     <link rel="apple-touch-icon" href="/lamb_circle.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Chapter pages (/john/3) get their own title, description and preview tags:
-         nginx fills in the include below from the API server (see nginx.conf). Every
-         other page, or a chapter page when that fails, keeps the defaults in this block. -->
+    <!-- Chapter pages (/john/3), book pages (/john) and /books get their own title,
+         description and preview tags: nginx fills in the include below from the API
+         server (see nginx.conf). Every other page, or one of those when that fails,
+         keeps the defaults in this block. -->
     <!--# block name="default_head" -->
     <title>Chapter a Day</title>
 
@@ -36,17 +37,18 @@
     </script>
     <!--# endblock -->
     <!--# include virtual="/__ssr/head$request_uri" stub="default_head" -->
-    <!-- The home page's own URL. No include uses this block, so with SSI on (chapter
-         pages) nginx leaves it out: a chapter page must never claim to be the home
-         page, even when its include fails. -->
+    <!-- The home page's own URL. No include uses this block, so with SSI on (chapter,
+         book and /books pages) nginx leaves it out: those pages must never claim to be
+         the home page, even when their include fails. -->
     <!--# block name="home_page_url" -->
     <link rel="canonical" href="https://chapteraday.io/" />
     <meta property="og:url" content="https://chapteraday.io/" />
     <!--# endblock -->
   </head>
   <body>
-    <!-- On chapter pages nginx puts the chapter's text and comments here, so search
-         engines can read them; React replaces it with the same chapter. -->
+    <!-- On chapter pages nginx puts the chapter's text and comments here (on book pages
+         and /books, the lists of chapters and books), so search engines can read them;
+         React replaces it with the same content. -->
     <div id="root"><!--# include virtual="/__ssr/body$request_uri" --></div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- API.Bible fair-use reporting (FUMS), required to show the NKJV.

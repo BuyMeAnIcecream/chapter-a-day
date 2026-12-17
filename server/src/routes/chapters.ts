@@ -5,6 +5,8 @@ import { getDateKey, getStartOfDayPacific, getDaysSinceStart, getTodayChapterInd
 import {
   chapterPath,
   findChapterBySlug,
+  getBookBySlug,
+  getBookSummaries,
   getChapterText,
   getNeighbours,
   parseTranslation,
@@ -79,6 +81,20 @@ router.get("/today", optionalAuthMiddleware, async (req, res) => {
       ...text,
     },
   });
+});
+
+/** The 27 New Testament books in order, for the /books page */
+router.get("/books", async (_req, res) => {
+  return res.json({ books: await getBookSummaries() });
+});
+
+/** A book and its chapters, by its page URL: /api/books/1-corinthians for /1-corinthians */
+router.get("/books/:book", async (req, res) => {
+  const book = await getBookBySlug(String(req.params.book));
+  if (!book) {
+    return res.status(404).json({ error: "Book not found" });
+  }
+  return res.json(book);
 });
 
 /**
