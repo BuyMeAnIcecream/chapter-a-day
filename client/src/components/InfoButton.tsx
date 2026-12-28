@@ -3,9 +3,11 @@ import infoIcon from "../assets/info-i-25.svg";
 
 type Props = {
   version: string | null;
+  /** Whether The Regulars are on this page, to say who they are */
+  showRegulars?: boolean;
 };
 
-export const InfoButton = ({ version }: Props) => {
+export const InfoButton = ({ version, showRegulars = false }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +95,11 @@ export const InfoButton = ({ version }: Props) => {
             <p className="info-popup-credits">
               Developed by Christ&apos;s silliest goose Anton Starodub
             </p>
+            {showRegulars && (
+              <p className="info-popup-credits">
+                The Regulars are fictional characters, written with AI.
+              </p>
+            )}
             <p className="info-popup-contact">
               Get in touch:{" "}
               <a href="mailto:anton.starodub@protonmail.com">

@@ -116,6 +116,17 @@ export const CommentSection = ({
           <span className="comment-author">{comment.user.username}</span>
           <span className="comment-date">{formatDate(comment.createdAt)}</span>
         </div>
+        {comment.quoted && (
+          <blockquote className="comment-quote">
+            Replying to {comment.quoted.name}, one of The Regulars:{" "}
+            <CommentContent
+              content={comment.quoted.text}
+              chapterContent={chapterContent}
+              book={book}
+              chapterNumber={chapterNumber}
+            />
+          </blockquote>
+        )}
         <div className="comment-content">
           <CommentContent
             content={comment.content}

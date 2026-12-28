@@ -32,6 +32,7 @@ model Chapter {
   chapterNumber Int
   content       String
   comments      Comment[]
+  discussion    ChapterDiscussion?
 }
 
 model Comment {
@@ -42,6 +43,10 @@ model Comment {
   userId          String
   chapterId       String
   parentId        String?
+  /// When the comment answers one of The Regulars: that post's name and words, copied
+  /// so the comment still makes sense if the chapter's discussion is rewritten
+  quotedName      String?
+  quotedText      String?
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   chapter         Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   parent          Comment?       @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
@@ -76,4 +81,20 @@ model NkjvChapter {
   copyright String
   fumsToken String?
   fetchedAt DateTime
+}
+
+/// What The Regulars, the site's made-up characters, say about a chapter. Written once
+/// per chapter by `npm run discussions -- generate`, and shown on the site only once
+/// approved (`npm run discussions -- approve`) and DISCUSSIONS_ENABLED=true.
+model ChapterDiscussion {
+  id          String    @id @default(cuid())
+  chapterId   String    @unique
+  /// [{ id: "p1", character: "dale", replyTo: null | "p1", text: "..." }], in posting order
+  posts       Json
+  /// "draft" until approved, then "approved"
+  status      String    @default("draft")
+  model       String
+  generatedAt DateTime  @default(now())
+  approvedAt  DateTime?
+  chapter     Chapter   @relation(fields: [chapterId], references: [id], onDelete: Cascade)
 }

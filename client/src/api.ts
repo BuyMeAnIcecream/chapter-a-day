@@ -6,6 +6,7 @@ import type {
   ChapterResponse,
   TodayResponse,
   Comment,
+  DiscussionPost,
   Notification,
   Translation,
 } from "./types";
@@ -130,7 +131,9 @@ export const createComment = async (
   chapterId: string,
   content: string,
   token: string,
-  parentId?: string
+  parentId?: string,
+  /** The Regulars post this answers, to quote it above the comment */
+  quotedPostId?: string
 ): Promise<Comment> => {
   const response = await fetch(`${getApiBase()}/api/chapters/${chapterId}/comments`, {
     method: "POST",
@@ -138,7 +141,7 @@ export const createComment = async (
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`
     },
-    body: JSON.stringify({ content, parentId })
+    body: JSON.stringify({ content, parentId, quotedPostId })
   });
   return handleResponse<Comment>(response);
 };
@@ -155,6 +158,12 @@ export const fetchComments = async (
     headers
   });
   return handleResponse<{ comments: Comment[] }>(response);
+};
+
+/** What The Regulars said about a chapter: no threads when there's nothing (or they're turned off) */
+export const fetchDiscussion = async (chapterId: string): Promise<DiscussionPost[]> => {
+  const response = await fetch(`${getApiBase()}/api/chapters/${chapterId}/discussion`);
+  return (await handleResponse<{ threads: DiscussionPost[] }>(response)).threads;
 };
 
 export const deleteComment = async (

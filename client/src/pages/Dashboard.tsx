@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useDashboardData } from "../hooks/useDashboardData";
+import { useDiscussion } from "../hooks/useDiscussion";
 import { CommentSection } from "../components/CommentSection";
+import { Regulars, type ReplyDraft } from "../components/Regulars";
 import { InfoButton } from "../components/InfoButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { LoginModal } from "../components/LoginModal";
@@ -73,6 +75,12 @@ export const Dashboard = ({
     translationError,
   } = useDashboardData(token, chapterRef, translation);
 
+  const regulars = useDiscussion(today?.chapter.id ?? null);
+  /** A half-written reply to one of The Regulars. Kept here so it survives logging in, which reloads the chapter. */
+  const [regularsDraft, setRegularsDraft] = useState<ReplyDraft | null>(null);
+  /** The reader's comment to scroll to once it's in the list */
+  const [postedCommentId, setPostedCommentId] = useState<string | null>(null);
+
   // API.Bible requires every NKJV view to be reported to its fair-use system
   const fumsToken = today?.chapter.fumsToken;
   useEffect(() => {
@@ -127,6 +135,10 @@ export const Dashboard = ({
     highlightComment(commentFromHash);
   }, [commentFromHash, commentsLoading, comments]);
 
+  useEffect(() => {
+    if (postedCommentId) highlightComment(postedCommentId);
+  }, [postedCommentId]);
+
   if (loading) {
     return <div className="panel">Loading your chapter...</div>;
   }
@@ -179,7 +191,7 @@ export const Dashboard = ({
             {username && <p className="subtitle">{username}</p>}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-            <InfoButton version={version} />
+            <InfoButton version={version} showRegulars={regulars.length > 0} />
             {token ? (
               <>
                 <NotificationBell
@@ -313,6 +325,22 @@ export const Dashboard = ({
             </div>
           </div>
         )}
+
+        <Regulars
+          threads={regulars}
+          chapterId={today.chapter.id}
+          chapterContent={today.chapter.content}
+          book={today.chapter.book}
+          chapterNumber={today.chapter.chapterNumber}
+          token={token}
+          draft={regularsDraft}
+          onDraftChange={setRegularsDraft}
+          onLoginRequired={handleLoginPrompt}
+          onPosted={async (commentId) => {
+            await loadComments(today.chapter.id);
+            setPostedCommentId(commentId);
+          }}
+        />
 
         <CommentSection
           chapterId={today.chapter.id}

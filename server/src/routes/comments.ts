@@ -1,8 +1,13 @@
 import express from "express";
 import { prisma } from "../db";
+import { getQuote } from "../discussions";
 import { authMiddleware, type AuthRequest } from "../middleware/auth";
 
 const router = express.Router();
+
+/** The Regulars post a comment answers, or null */
+const quotedPost = (comment: { quotedName: string | null; quotedText: string | null }) =>
+  comment.quotedName && comment.quotedText ? { name: comment.quotedName, text: comment.quotedText } : null;
 
 const getChapterId = (req: express.Request) =>
   Array.isArray(req.params.chapterId) ? req.params.chapterId[0] : req.params.chapterId;
@@ -13,9 +18,11 @@ const getCommentId = (req: express.Request) =>
 router.post("/chapters/:chapterId/comments", authMiddleware, async (req, res) => {
   const userId = (req as AuthRequest).userId;
   const chapterId = getChapterId(req);
-  const { content, parentId } = req.body as {
+  const { content, parentId, quotedPostId } = req.body as {
     content?: string;
     parentId?: string;
+    /** The Regulars post this answers. The server copies its words, so they can't be made up. */
+    quotedPostId?: string;
   };
 
   if (!content || content.trim().length === 0) {
@@ -45,6 +52,11 @@ router.post("/chapters/:chapterId/comments", authMiddleware, async (req, res) =>
     }
   }
 
+  const quote = quotedPostId ? await getQuote(chapterId, String(quotedPostId)) : null;
+  if (quotedPostId && !quote) {
+    return res.status(404).json({ error: "The post you're replying to is no longer here" });
+  }
+
   if (!userId) {
     return res.status(401).json({ error: "Unauthorized" });
   }
@@ -55,6 +67,8 @@ router.post("/chapters/:chapterId/comments", authMiddleware, async (req, res) =>
       userId,
       chapterId,
       parentId: parentId || null,
+      quotedName: quote?.name,
+      quotedText: quote?.text,
     },
     include: {
       user: {
@@ -86,6 +100,7 @@ router.post("/chapters/:chapterId/comments", authMiddleware, async (req, res) =>
       username: comment.user.username,
     },
     parentId: comment.parentId,
+    quoted: quotedPost(comment),
   });
 });
 
@@ -129,6 +144,7 @@ router.get("/chapters/:chapterId/comments", async (req, res) => {
         username: comment.user.username,
       },
       parentId: comment.parentId,
+      quoted: quotedPost(comment),
       replies: [],
     };
 
