@@ -64,7 +64,8 @@ export const Regulars = ({
 
   const startReply = (post: DiscussionPost) => {
     setError(null);
-    onDraftChange({ postId: post.id, text: "" });
+    // Anything already typed to another post comes along, so changing your mind loses nothing
+    onDraftChange({ postId: post.id, text: draft?.text ?? "" });
   };
 
   const submit = async (event: FormEvent, post: DiscussionPost, text: string) => {

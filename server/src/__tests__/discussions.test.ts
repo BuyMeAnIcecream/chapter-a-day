@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { app } from '../index';
 import { prisma } from './setup';
 import { JWT_SECRET_OR_DEV } from '../middleware/auth';
-import { findProblems, toThreads, type DiscussionPost } from '../discussions';
+import { findProblems, toThreads, withUniqueIds, type DiscussionPost } from '../discussions';
 
 const posts: DiscussionPost[] = [
   { id: 'p1', character: 'jonah', replyTo: null, text: 'he comes at night so nobody sees him (#2)' },
@@ -118,6 +118,14 @@ describe('chapter discussions', () => {
     it("can't quote a post the site isn't showing", async () => {
       await save('draft');
       expect((await reply({ content: 'Slowly.', quotedPostId: 'p4' })).status).toBe(404);
+      expect(await prisma.comment.count()).toBe(0);
+    });
+
+    it("can't quote a post from before the discussion was rewritten", async () => {
+      const [before, after] = [withUniqueIds(posts), withUniqueIds(posts)];
+      expect(findProblems(after)).toEqual([]);
+      await prisma.chapterDiscussion.create({ data: { chapterId, posts: after, status: 'approved', model: 'test' } });
+      expect((await reply({ content: 'Slowly.', quotedPostId: before[3].id })).status).toBe(404);
       expect(await prisma.comment.count()).toBe(0);
     });
 

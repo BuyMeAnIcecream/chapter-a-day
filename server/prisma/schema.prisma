@@ -89,7 +89,7 @@ model NkjvChapter {
 model ChapterDiscussion {
   id          String    @id @default(cuid())
   chapterId   String    @unique
-  /// [{ id: "p1", character: "dale", replyTo: null | "p1", text: "..." }], in posting order
+  /// [{ id: "3f2a9c1e-p2", character: "dale", replyTo: null | "3f2a9c1e-p1", text: "..." }], in posting order
   posts       Json
   /// "draft" until approved, then "approved"
   status      String    @default("draft")

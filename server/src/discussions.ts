@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { Chapter } from "@prisma/client";
@@ -195,9 +196,22 @@ export async function writeDiscussion(chapter: Chapter): Promise<DiscussionPost[
   return trimmed;
 }
 
+/**
+ * The posts with ids no other discussion has. A page opened before a chapter was
+ * rewritten still holds the old ids, and must not quote whatever is now "p4".
+ */
+export function withUniqueIds(posts: DiscussionPost[]): DiscussionPost[] {
+  const prefix = randomUUID().slice(0, 8);
+  return posts.map((post) => ({
+    ...post,
+    id: `${prefix}-${post.id}`,
+    replyTo: post.replyTo && `${prefix}-${post.replyTo}`,
+  }));
+}
+
 /** Writes a chapter's discussion and saves it as a draft, replacing any earlier one */
 export async function generateDiscussion(chapter: Chapter) {
-  const posts = await writeDiscussion(chapter);
+  const posts = withUniqueIds(await writeDiscussion(chapter));
   const data = { posts, status: "draft", model: DISCUSSION_MODEL, generatedAt: new Date(), approvedAt: null };
   return prisma.chapterDiscussion.upsert({
     where: { chapterId: chapter.id },

@@ -2,8 +2,8 @@
  * Write, review and approve what The Regulars, the site's made-up characters, say about each chapter.
  *
  *   npm run discussions -- generate john 3        one chapter (book slug and number)
- *   npm run discussions -- generate --today       today's chapter
- *   npm run discussions -- generate --next 7      the next 7 days' chapters, today first
+ *   npm run discussions -- generate --today       today's chapter, if it has none yet
+ *   npm run discussions -- generate --next 7      the next 7 days' chapters that have none yet, today first
  *   npm run discussions -- generate --all         every chapter that has none yet
  *   npm run discussions -- show john 3            print a chapter's discussion
  *   npm run discussions -- approve john 3         let the site show it
@@ -12,7 +12,8 @@
  *   npm run discussions -- status                 how many drafts and approved
  *
  * Generating needs Claude API credentials: `ant auth login`, or ANTHROPIC_API_KEY.
- * Regenerating a chapter replaces its discussion with a new draft.
+ * Naming a chapter that already has a discussion replaces it with a new draft, which
+ * takes it off the site until that's approved. The other forms never replace one.
  */
 import "dotenv/config";
 import type { Chapter } from "@prisma/client";
@@ -30,13 +31,13 @@ async function chapterFromArgs(args: string[]): Promise<Chapter> {
   return chapter;
 }
 
-/** The chapters delivered on the next `days` days, starting today */
+/** The chapters delivered on the next `days` days, starting today, leaving out any that have a discussion */
 async function upcomingChapters(days: number): Promise<Chapter[]> {
   const total = await prisma.chapter.count();
   const today = getDaysSinceStart(new Date());
   const sequences = Array.from({ length: days }, (_, i) => getTodayChapterIndex(today + i, total));
-  const chapters = await prisma.chapter.findMany({ where: { sequence: { in: sequences } } });
-  return sequences.map((sequence) => chapters.find((c) => c.sequence === sequence)!).filter(Boolean);
+  const chapters = await prisma.chapter.findMany({ where: { sequence: { in: sequences }, discussion: null } });
+  return sequences.flatMap((sequence) => chapters.find((c) => c.sequence === sequence) ?? []);
 }
 
 async function generate(args: string[]) {

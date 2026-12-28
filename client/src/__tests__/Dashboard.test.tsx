@@ -147,6 +147,17 @@ describe('Dashboard Comments', () => {
       expect(await screen.findByDisplayValue('me either')).toBeInTheDocument();
     });
 
+    it('keep what was typed when the reader picks another post to answer', async () => {
+      const user = userEvent.setup();
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      render(dashboard(mockToken));
+
+      await user.click(await screen.findByRole('button', { name: 'Reply to Dale' }));
+      await user.type(screen.getByPlaceholderText('Reply to Dale...'), 'I do');
+      await user.click(screen.getByRole('button', { name: 'Reply to Marcus' }));
+      expect(screen.getByPlaceholderText('Reply to Marcus...')).toHaveValue('I do');
+    });
+
     it('say so and keep the text when a reply fails to post', async () => {
       const user = userEvent.setup();
       (api.fetchDiscussion as Mock).mockResolvedValue(threads);
