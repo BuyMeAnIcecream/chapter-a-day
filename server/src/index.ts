@@ -5,6 +5,7 @@ import express from "express";
 import authRouter from "./routes/auth";
 import chaptersRouter from "./routes/chapters";
 import commentsRouter from "./routes/comments";
+import discussionsRouter from "./routes/discussions";
 import notificationsRouter from "./routes/notifications";
 import pagesRouter from "./routes/pages";
 import versionRouter from "./routes/version";
@@ -28,6 +29,7 @@ app.use(express.json());
 app.use("/api", authRouter);
 app.use("/api", chaptersRouter);
 app.use("/api", commentsRouter);
+app.use("/api", discussionsRouter);
 app.use("/api", notificationsRouter);
 app.use("/api", versionRouter);
 // Chapter page HTML for the website's nginx, and /sitemap.xml

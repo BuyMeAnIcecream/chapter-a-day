@@ -13,6 +13,7 @@ What the code does, and the one-time setup steps that happen outside the repo.
   | `select_translation` | The reader switches between NKJV and KJV | `translation` |
   | `post_comment` | A comment is posted | `chapter` (e.g. `John 3`) |
   | `post_reply` | A reply is posted | `chapter` |
+  | `reply_to_regular` | A reader's reply to one of The Regulars is posted | `chapter`, `character` (e.g. `priya`), `open_question` (whether it answers the day's question) |
   | `sign_up` | An account is created | `method: password` |
   | `login` | The reader logs in | `method: password` |
   | `chapter_link_click` | A click on previous/next/today on a chapter page, on today's chapter title, or on "Browse all books" | `link_type` (`previous`, `next`, `today`, `chapter_title`, `books`), `destination` (the path) |
@@ -44,7 +45,7 @@ Bing's index also feeds DuckDuckGo and Microsoft Copilot.
 
 ### 4. GA4: register the event parameters
 
-GA4 only shows custom parameters in reports once they're registered. **Admin → Data display → Custom definitions → Create custom dimension**, scope **Event**, for each of `translation`, `link_type`, `destination` and `chapter`. Optionally mark `sign_up` and `post_comment` as key events (**Admin → Data display → Events**).
+GA4 only shows custom parameters in reports once they're registered. **Admin → Data display → Custom definitions → Create custom dimension**, scope **Event**, for each of `translation`, `link_type`, `destination`, `chapter`, `character` and `open_question`. Optionally mark `sign_up` and `post_comment` as key events (**Admin → Data display → Events**).
 
 ### 5. GA4: a segment for AI referrals
 

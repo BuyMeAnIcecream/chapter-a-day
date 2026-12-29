@@ -167,6 +167,8 @@ type CommentRow = {
   content: string;
   createdAt: Date;
   parentId: string | null;
+  quotedName: string | null;
+  quotedText: string | null;
   user: { username: string };
 };
 
@@ -176,7 +178,15 @@ type CommentNode = CommentRow & { replies: CommentNode[] };
 const loadComments = (chapterId: string): Promise<CommentRow[]> =>
   prisma.comment.findMany({
     where: { chapterId },
-    select: { id: true, content: true, createdAt: true, parentId: true, user: { select: { username: true } } },
+    select: {
+      id: true,
+      content: true,
+      createdAt: true,
+      parentId: true,
+      quotedName: true,
+      quotedText: true,
+      user: { select: { username: true } },
+    },
     orderBy: { createdAt: "asc" },
   });
 
@@ -226,6 +236,10 @@ function renderComments(threads: CommentNode[]): string {
     `<span class="comment-author">${escapeHtml(comment.user.username)}</span> ` +
     `<time class="comment-date" datetime="${comment.createdAt.toISOString()}">` +
     `${comment.createdAt.toISOString().slice(0, 10)}</time></div>` +
+    (comment.quotedName && comment.quotedText
+      ? `<blockquote class="comment-quote">Replying to ${escapeHtml(comment.quotedName)}, one of The Regulars: ` +
+        `${escapeHtml(comment.quotedText)}</blockquote>`
+      : "") +
     `<div class="comment-content">${escapeHtml(comment.content)}</div>` +
     (comment.replies.length
       ? `<ul class="comment-replies">${comment.replies.map(render).join("")}</ul>`

@@ -1,6 +1,6 @@
 {
   "name": "server",
-"version": "1.2.0",
+  "version": "1.2.0",
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
@@ -11,6 +11,7 @@
     "update:version": "tsx scripts/update-version.ts",
     "import:pdf": "tsx scripts/import-pdf.ts",
     "import:kjv": "tsx scripts/import-kjv.ts",
+    "discussions": "tsx scripts/discussions.ts",
     "test:db:create": "createdb chapteraday_test || true",
     "test:db:migrate": "DATABASE_URL=\"postgresql://$(whoami)@localhost:5432/chapteraday_test?schema=public\" npx prisma migrate deploy",
     "test:db:reset": "dropdb chapteraday_test --if-exists && createdb chapteraday_test && npm run test:db:migrate",
@@ -24,12 +25,14 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@prisma/client": "^6.19.2",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

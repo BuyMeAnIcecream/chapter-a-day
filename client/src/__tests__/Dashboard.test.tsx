@@ -14,6 +14,7 @@ vi.mock('../api', () => ({
   createComment: vi.fn(),
   fetchComments: vi.fn(),
   deleteComment: vi.fn(),
+  fetchDiscussion: vi.fn(),
   fetchNotifications: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
@@ -59,6 +60,7 @@ describe('Dashboard Comments', () => {
     (api.fetchProgress as Mock).mockResolvedValue(mockProgressData);
     (api.fetchVersion as Mock).mockResolvedValue({ version: '1.2.0' });
     (api.fetchComments as Mock).mockResolvedValue({ comments: [] });
+    (api.fetchDiscussion as Mock).mockResolvedValue([]);
     (api.fetchNotifications as Mock).mockResolvedValue({ notifications: [], unreadCount: 0 });
   });
 
@@ -67,6 +69,106 @@ describe('Dashboard Comments', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Comments')).toBeInTheDocument();
+    });
+  });
+
+  describe('The Regulars', () => {
+    const post = (id: string, character: string, name: string, text: string, replies: unknown[] = []) => ({
+      id, character, name, bio: `${name}'s bio`, replyTo: null, text, replies,
+    });
+    const threads = [
+      post('p1', 'dale', 'Dale', 'Everybody likes #1.', [post('p2', 'marcus', 'Marcus', 'not everybody')]),
+      post('p3', 'priya', 'Priya', 'how do you read this??'),
+    ];
+    const dashboard = (token: string | null) => (
+      <Dashboard token={token} username={token && mockUsername} onLogout={mockOnLogout} onAuthSuccess={mockOnAuthSuccess} />
+    );
+
+    it('stay off the page when the chapter has no discussion', async () => {
+      render(dashboard(mockToken));
+
+      await waitFor(() => expect(api.fetchDiscussion).toHaveBeenCalledWith('chapter-123'));
+      expect(screen.queryByText('The Regulars')).not.toBeInTheDocument();
+    });
+
+    it('are introduced as made up, on the page and in the info popup', async () => {
+      const user = userEvent.setup();
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      render(dashboard(mockToken));
+
+      expect(await screen.findByText('The Regulars')).toBeInTheDocument();
+      expect(screen.getByText(/characters we made up/)).toBeInTheDocument();
+      expect(screen.getByText('not everybody').closest('.regulars-replies')).not.toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Info' }));
+      expect(screen.getByText(/fictional characters, written with AI/)).toBeInTheDocument();
+    });
+
+    it("posts a reader's reply as a comment quoting the post", async () => {
+      const user = userEvent.setup();
+      window.gtag = vi.fn();
+      const scrollIntoView = vi.fn(); // jsdom has none
+      Element.prototype.scrollIntoView = scrollIntoView;
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      (api.createComment as Mock).mockResolvedValue({ id: 'comment-9' });
+      render(dashboard(mockToken));
+
+      await user.click(await screen.findByRole('button', { name: 'Answer Priya' }));
+      (api.fetchComments as Mock).mockResolvedValue({
+        comments: [{
+          id: 'comment-9', content: 'Slowly.', createdAt: '2024-01-01T00:00:00Z', updatedAt: '2024-01-01T00:00:00Z',
+          user: { id: 'user-1', username: mockUsername }, parentId: null, replies: [],
+          quoted: { name: 'Priya', text: 'how do you read this??' },
+        }],
+      });
+      await user.type(screen.getByPlaceholderText('Reply to Priya...'), 'Slowly.');
+      await user.click(screen.getByText('Post Reply'));
+
+      expect(api.createComment).toHaveBeenCalledWith('chapter-123', 'Slowly.', mockToken, undefined, 'p3');
+      expect(await screen.findByText(/Replying to Priya, one of The Regulars/)).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText('Reply to Priya...')).not.toBeInTheDocument();
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+      expect(window.gtag).toHaveBeenCalledWith('event', 'reply_to_regular', {
+        chapter: 'Matthew 1', character: 'priya', open_question: true,
+      });
+    });
+
+    it('keep a half-written reply while the reader logs in', async () => {
+      const user = userEvent.setup();
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      const { rerender } = render(dashboard(null));
+
+      await user.click(await screen.findByRole('button', { name: 'Reply to Marcus' }));
+      await user.type(screen.getByPlaceholderText('Reply to Marcus...'), 'me either');
+      await user.click(screen.getByText('Post Reply'));
+      expect(api.createComment).not.toHaveBeenCalled();
+
+      rerender(dashboard(mockToken));
+      expect(screen.getByText('Loading your chapter...')).toBeInTheDocument();
+      expect(await screen.findByDisplayValue('me either')).toBeInTheDocument();
+    });
+
+    it('keep what was typed when the reader picks another post to answer', async () => {
+      const user = userEvent.setup();
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      render(dashboard(mockToken));
+
+      await user.click(await screen.findByRole('button', { name: 'Reply to Dale' }));
+      await user.type(screen.getByPlaceholderText('Reply to Dale...'), 'I do');
+      await user.click(screen.getByRole('button', { name: 'Reply to Marcus' }));
+      expect(screen.getByPlaceholderText('Reply to Marcus...')).toHaveValue('I do');
+    });
+
+    it('say so and keep the text when a reply fails to post', async () => {
+      const user = userEvent.setup();
+      (api.fetchDiscussion as Mock).mockResolvedValue(threads);
+      (api.createComment as Mock).mockRejectedValue(new Error('Server error'));
+      render(dashboard(mockToken));
+
+      await user.click(await screen.findByRole('button', { name: 'Reply to Dale' }));
+      await user.type(screen.getByPlaceholderText('Reply to Dale...'), 'I do');
+      await user.click(screen.getByText('Post Reply'));
+      expect(await screen.findByText('Server error')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('I do')).toBeInTheDocument();
     });
   });
 

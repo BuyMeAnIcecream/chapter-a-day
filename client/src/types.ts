@@ -68,6 +68,8 @@ export type Comment = {
     username: string;
   };
   parentId: string | null;
+  /** The Regulars post this comment answers, when it answers one */
+  quoted?: { name: string; text: string } | null;
   replies: Comment[];
 };
 
@@ -87,4 +89,17 @@ export type Notification = {
     id: string;
     content: string;
   };
+};
+
+/** A post by one of The Regulars, the site's made-up characters, with its replies nested */
+export type DiscussionPost = {
+  id: string;
+  /** Which character, e.g. "dale" */
+  character: string;
+  name: string;
+  /** Shown beside the name, e.g. "retired electrician, Baptist deacon" */
+  bio: string;
+  replyTo: string | null;
+  text: string;
+  replies: DiscussionPost[];
 };
